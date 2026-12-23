@@ -77,7 +77,7 @@ public struct HoverEffect: Sendable { public static var automatic: Self { fatalE
 public struct KeyEquivalent: Sendable, ExpressibleByExtendedGraphemeClusterLiteral { public init(extendedGraphemeClusterLiteral: Character) { fatalError() }; public static var `return`: Self { fatalError() }; public static var escape: Self { fatalError() } }
 public struct EventModifiers: OptionSet, Sendable { public var rawValue: Int; public init(rawValue: Int) { fatalError() }; public static var command: Self { fatalError() }; public static var shift: Self { fatalError() } }
 public struct EditButton: View { public typealias Body = Never; public init() { fatalError() } }
-public struct PasteButton: View { public typealias Body = Never }
+public struct PasteButton: View { public typealias Body = Never; public init<T: Transferable>(payloadType: T.Type, onPaste: @escaping ([T]) -> Void) { fatalError() } }
 #else
 public enum DigitalCrownRotationalSensitivity: Sendable { case low, medium, high }
 public struct DigitalCrownEvent: Sendable { public var offset: Double; public var velocity: Double }

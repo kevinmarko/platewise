@@ -98,6 +98,9 @@ private struct SetEntry: View {
                 weight = fromKg(set.weightKg, model.unit)
                 reps = set.reps
             }
+            // Changed on the iPhone. A number dialled in here stays.
+            .onChange(of: set.weightKg) { old, now in if weight == fromKg(old, model.unit) { weight = fromKg(now, model.unit) } }
+            .onChange(of: set.reps) { old, now in if reps == old { reps = now } }
             .onChange(of: visible) { _, now in crownHere = now }
             .onChange(of: crown) { _, now in
                 let n = Int(now.rounded())

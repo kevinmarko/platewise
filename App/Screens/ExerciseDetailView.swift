@@ -29,6 +29,7 @@ struct ExerciseDetailView: View {
         return List {
             Section {
                 Text(exercise.name).font(.plate(.title2)).accessibilityAddTraits(.isHeader)
+                if MovementView.hasDrawing(exercise.id) { MovementView(exerciseId: exercise.id) }
             }
             facts(exercise)
             if !exercise.cues.isEmpty {
@@ -71,6 +72,7 @@ struct ExerciseDetailView: View {
         Section {
             fact("Main muscles", exercise.primary.map(\.label).joined(separator: ", "))
             if !exercise.secondary.isEmpty { fact("Also works", exercise.secondary.map(\.label).joined(separator: ", ")) }
+            MuscleMapView(primary: exercise.primary, secondary: exercise.secondary)
             fact("Equipment", exercise.equipment.isEmpty ? "No equipment" : exercise.equipment.map(\.label).joined(separator: ", "))
             fact("Movement", exercise.pattern.label)
             fact("Weight entry", loadingText(exercise.loading))

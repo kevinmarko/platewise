@@ -65,6 +65,7 @@ extension URL {
     public func startAccessingSecurityScopedResource() -> Bool { fatalError() }
     public func stopAccessingSecurityScopedResource() { fatalError() }
 }
+extension FileManager { public func containerURL(forSecurityApplicationGroupIdentifier groupIdentifier: String) -> URL? { fatalError() } }
 extension ProcessInfo { public var isLowPowerModeEnabled: Bool { fatalError() } }
 extension NSData {
     public enum CompressionAlgorithm: Int, Sendable { case lzfse, lz4, lzma, zlib }

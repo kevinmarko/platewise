@@ -14,6 +14,8 @@ public struct LoggedSet: Hashable, Sendable {
     public var exerciseEntryId: String, setId: String, rest: Int
     var was: SetLog
     var carried: [String: Double]
+    /// Which logging this undoes. The other device may have undone it and logged the set again.
+    var at: Millis
 }
 public enum WorkoutError: Error, Equatable { case notFound, noProfile, screeningRefer }
 
@@ -37,7 +39,7 @@ public final class AppModel {
     /// Set when something could not be written; show it.
     public var saveError: String?
     @ObservationIgnored private var byId: [String: Exercise] = [:]
-    @ObservationIgnored private let storage: Storage
+    @ObservationIgnored let storage: Storage
     @ObservationIgnored private let source: String?
 
     // Hooks for the platform layers (Live Activity, notifications, Health, Watch).
@@ -45,6 +47,8 @@ public final class AppModel {
     @ObservationIgnored public var onFinish: ((Session) -> Void)?
     /// Profile, routines, custom exercises or history changed.
     @ObservationIgnored public var onDataChange: (() -> Void)?
+    /// Everything was deleted. Called before the other hooks.
+    @ObservationIgnored public var onWipe: (() -> Void)?
 
     /// source is "watch" on the Watch and nil on the iPhone.
     public init(storage: Storage = .standard(), source: String? = nil) {
@@ -201,6 +205,7 @@ public final class AppModel {
     }
 
     // MARK: Logging
+    // Every change here also reaches the other device: LiveLink compares the workout before and after, so nothing has to be reported by hand.
     /// Completes one set and starts the rest timer. A changed weight moves on to the remaining sets of the same type. nil if already logged.
     @discardableResult public func logSet(_ entryId: String, _ setId: String, weightKg: Double, reps: Int, rir: Int? = nil) -> LoggedSet? {
         guard var s = active, let e = s.exercises.firstIndex(where: { $0.id == entryId }), let i = s.exercises[e].sets.firstIndex(where: { $0.id == setId }), !s.exercises[e].sets[i].done else { return nil }
@@ -216,9 +221,11 @@ public final class AppModel {
         s.exercises[e].sets[i].done = true; s.exercises[e].sets[i].completedAt = max(nowMs(), latest + 1)
         let secs = WorkoutLogic.restAfter(s, s.exercises[e], s.exercises[e].sets[i])
         active = s; setRest(secs > 0 ? RestState(endsAt: nowMs() + Double(secs) * 1000, total: secs) : nil); writeActive()
-        return LoggedSet(exerciseEntryId: entryId, setId: setId, rest: secs, was: was, carried: carried)
+        return LoggedSet(exerciseEntryId: entryId, setId: setId, rest: secs, was: was, carried: carried, at: s.exercises[e].sets[i].completedAt ?? 0)
     }
-    public func undo(_ l: LoggedSet) {
+    /// False when that logging is already gone, for example undone on the other device.
+    @discardableResult public func undo(_ l: LoggedSet) -> Bool {
+        guard let now = active?.exercises.first(where: { $0.id == l.exerciseEntryId })?.sets.first(where: { $0.id == l.setId }), now.done, now.completedAt == l.at else { return false }
         change(l.exerciseEntryId) { e in
             for k in e.sets.indices {
                 if e.sets[k].id == l.setId { let now = e.sets[k]; e.sets[k] = l.was; e.sets[k].pain = now.pain; e.sets[k].type = now.type }
@@ -226,6 +233,13 @@ public final class AppModel {
             }
         }
         setRest(nil); onWorkoutChange?(active, rest)
+        return true
+    }
+    /// Marks a logged set as not done and stops the rest timer. Its numbers stay.
+    public func unlogSet(_ entryId: String, _ setId: String) {
+        guard active?.exercises.first(where: { $0.id == entryId })?.sets.contains(where: { $0.id == setId && $0.done }) == true else { return }
+        setRest(nil)
+        change(entryId) { e in if let i = e.sets.firstIndex(where: { $0.id == setId }) { e.sets[i].done = false; e.sets[i].completedAt = nil } }
     }
     /// Edits any set, logged or not.
     public func updateSet(_ entryId: String, _ setId: String, _ edit: (inout SetLog) -> Void) { change(entryId) { e in if let i = e.sets.firstIndex(where: { $0.id == setId }) { edit(&e.sets[i]) } } }
@@ -329,6 +343,7 @@ public final class AppModel {
         for s in old where !keep.contains(s.id) { storage.remove(storage.sessionURL(s.id)) }
         profile = p; routines = f.routines.sorted { $0.updatedAt > $1.updatedAt }; customExercises = f.customExercises; bodyMetrics = f.bodyMetrics.sorted { $0.at < $1.at }
         sessions = f.sessions.filter { $0.endedAt != nil }.sorted { $0.startedAt > $1.startedAt }; active = open.first
+        active?.source = nil // it goes on here, wherever it was started
         setRest(nil); rebuildLibrary()
         write(p, "profile"); write(routines, "routines"); write(customExercises, "exercises"); write(bodyMetrics, "body")
         onWorkoutChange?(active, nil); onDataChange?()
@@ -348,7 +363,19 @@ public final class AppModel {
     public func deleteEverything() {
         storage.remove(storage.root); _ = Storage(root: storage.root)
         profile = nil; routines = []; sessions = []; active = nil; rest = nil; customExercises = []; bodyMetrics = []
-        rebuildLibrary(); onWorkoutChange?(nil, nil); onDataChange?()
+        rebuildLibrary(); onWipe?(); onWorkoutChange?(nil, nil); onDataChange?()
+    }
+    /// The iPhone was cleared at `at`. Workouts started here after that are not part of what was deleted, so they stay.
+    public func wipe(from at: Millis) {
+        let keep = sessions.filter { $0.startedAt > at }, open = active.flatMap { $0.startedAt > at ? $0 : nil }, timer = rest, settings = profile, extra = customExercises
+        deleteEverything()
+        guard !keep.isEmpty || open != nil else { return }
+        // A workout in progress cannot be finished without settings.
+        if let settings { profile = settings; write(settings, "profile") }
+        customExercises = extra; write(extra, "exercises"); rebuildLibrary()
+        for s in keep { insert(s) }
+        if let open { active = open; setRest(timer); writeActive() }
+        onDataChange?()
     }
 
     // MARK: Watch
@@ -373,6 +400,31 @@ public final class AppModel {
         var s = s
         if s.review == nil, let p = profile { s.review = Coach.reviewSession(s, previous: sessions.filter { $0.startedAt < s.startedAt }, library: library, profile: p, now: s.endedAt ?? nowMs()) }
         insert(s); onDataChange?(); return true
+    }
+
+    // MARK: Live link. Called by LiveLink only.
+    func liveShow(_ s: Session, rest r: RestState?, exercises: [Exercise]) {
+        guard active == nil || active?.id == s.id else { return }
+        learn(exercises)
+        if rest != r { setRest(r) }
+        active = s; writeActive()
+    }
+    /// Stores a finished workout as the other device has it.
+    func liveFinish(_ s: Session, exercises: [Exercise] = []) {
+        learn(exercises)
+        var s = s; let old = session(s.id)
+        if s.review == nil, let p = profile { s.review = Coach.reviewSession(s, previous: sessions.filter { $0.startedAt < s.startedAt && $0.id != s.id }, library: library, profile: p, now: s.endedAt ?? nowMs()) }
+        guard s != old else { return }
+        sessions.removeAll { $0.id == s.id }; insert(s)
+        if active?.id == s.id { active = nil; setRest(nil); onWorkoutChange?(nil, nil) }
+        if old == nil { onFinish?(s) }
+        onDataChange?()
+    }
+    func liveDrop(_ id: String) { if active?.id == id { discardWorkout() } }
+    /// Custom exercises made on the other device during the workout.
+    private func learn(_ list: [Exercise]) {
+        let new = list.filter { byId[$0.id] == nil }
+        if !new.isEmpty { customExercises += new; write(customExercises, "exercises"); rebuildLibrary() }
     }
 
     // MARK: Private

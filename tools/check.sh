@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Type-check the iPhone app, widgets and watch app on Linux against stubs/.
-#   tools/check.sh [app|widgets|watch|all]      exit 0 = clean
+#   tools/check.sh [app|widgets|watch|uitests|all]      exit 0 = clean
 #
 # Passing here does NOT guarantee Xcode accepts it: stubs/ are hand-written declarations.
 #
@@ -71,7 +71,7 @@ hash_of() { { swiftc --version 2>/dev/null; echo "$1"; cat "$0"; shift; find "$@
 modules() { # ios|watch
     local variant="$1" flags=() key
     local mods=(FoundationShim CoreGraphics UniformTypeIdentifiers UIKit AppIntents SwiftUI Charts HealthKit WatchConnectivity UserNotifications AVFoundation)
-    if [ "$variant" = watch ]; then flags=(-D WATCH_STUB); mods+=(WatchKit WidgetKit); else mods+=(ActivityKit WidgetKit AudioToolbox); fi
+    if [ "$variant" = watch ]; then flags=(-D WATCH_STUB); mods+=(WatchKit WidgetKit); else mods+=(ActivityKit WidgetKit AudioToolbox FoundationModels); fi
     key="$variant-$(hash_of "$variant" "$ROOT/stubs/Sources" "$ROOT/PlatewiseKit/Sources")"
     MODS="$CACHE/mods-$key"
     [ -f "$MODS/.done" ] && return 0
@@ -113,14 +113,30 @@ check() { # name variant dirs...
     fi
 }
 
+# The screen tests only see XCTest, so they are checked against its stub alone.
+check_uitests() {
+    rm -rf "$WORK/src" "$WORK/xct"; mkdir -p "$WORK/src" "$WORK/xct"
+    swiftc "${COMMON[@]}" -emit-module -module-name XCTest -emit-module-path "$WORK/xct/XCTest.swiftmodule" \
+        "$ROOT/stubs/Sources/XCTest"/*.swift >"$WORK/log" 2>&1 || { report "$WORK/log"; echo "stub module XCTest failed"; return 1; }
+    prepare UITests
+    local files; mapfile -t files < <(find "$WORK/src" -name '*.swift' | sort)
+    if swiftc "${COMMON[@]}" -typecheck -module-name PlatewiseUITests -I "$WORK/xct" "${files[@]}" >"$WORK/log" 2>&1; then
+        echo "PlatewiseUITests: ok (${#files[@]} files)"
+    else
+        report "$WORK/log"; echo "PlatewiseUITests: FAILED"; return 1
+    fi
+}
+
 status=0
 case "${1:-all}" in
     app)     check PlatewiseApp ios App Shared || status=1 ;;
     widgets) check PlatewiseWidgets ios Widgets Shared || status=1 ;;
     watch)   check PlatewiseWatch watch Watch || status=1 ;;
+    uitests) check_uitests || status=1 ;;
     all)     check PlatewiseApp ios App Shared || status=1
              check PlatewiseWidgets ios Widgets Shared || status=1
-             check PlatewiseWatch watch Watch || status=1 ;;
-    *)       echo "usage: $0 [app|widgets|watch|all]" >&2; exit 2 ;;
+             check PlatewiseWatch watch Watch || status=1
+             check_uitests || status=1 ;;
+    *)       echo "usage: $0 [app|widgets|watch|uitests|all]" >&2; exit 2 ;;
 esac
 exit $status

@@ -174,6 +174,7 @@ struct ExerciseBrowser: View {
                 Button { onTap(exercise) } label: {
                     HStack(spacing: 12) {
                         if selected != nil { ExercisePlaceMark(place: place) }
+                        MovementThumbnail(exerciseId: exercise.id)
                         ExerciseNameLabel(exercise: exercise)
                     }
                     .contentShape(Rectangle())
@@ -193,7 +194,10 @@ struct ExerciseBrowser: View {
             NavigationLink {
                 ExerciseDetailView(id: exercise.id)
             } label: {
-                ExerciseNameLabel(exercise: exercise)
+                HStack(spacing: 12) {
+                    MovementThumbnail(exerciseId: exercise.id)
+                    ExerciseNameLabel(exercise: exercise)
+                }
             }
         }
     }

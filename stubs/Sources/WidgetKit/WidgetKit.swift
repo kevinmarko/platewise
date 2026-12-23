@@ -21,6 +21,7 @@ public struct _W: Widget { public init() {}; public var body: _WC { fatalError()
     public static func buildBlock<W: Widget>(_ content: W) -> W { content }
     public static func buildBlock<W0: Widget, W1: Widget>(_ c0: W0, _ c1: W1) -> _W { fatalError() }
     public static func buildBlock<W0: Widget, W1: Widget, W2: Widget>(_ c0: W0, _ c1: W1, _ c2: W2) -> _W { fatalError() }
+    public static func buildBlock<W0: Widget, W1: Widget, W2: Widget, W3: Widget>(_ c0: W0, _ c1: W1, _ c2: W2, _ c3: W3) -> _W { fatalError() }
 }
 @MainActor @preconcurrency public protocol WidgetConfiguration { associatedtype Body: WidgetConfiguration; @MainActor var body: Self.Body { get } }
 extension Never: WidgetConfiguration {}
@@ -39,6 +40,12 @@ extension View {
     public func widgetURL(_ url: URL?) -> some View { _M() }
     public func widgetAccentable(_ accentable: Bool = true) -> some View { _M() }
 }
+public struct WidgetRenderingMode: Sendable, Equatable { public static var fullColor: Self { fatalError() }; public static var accented: Self { fatalError() }; public static var vibrant: Self { fatalError() } }
+extension EnvironmentValues {
+    public var widgetFamily: WidgetFamily { fatalError() }
+    public var widgetRenderingMode: WidgetRenderingMode { fatalError() }
+}
+public struct AccessoryWidgetBackground: View { public typealias Body = Never; public init() {} }
 public struct WidgetCenter: Sendable { public static let shared = WidgetCenter(); public func reloadAllTimelines() { fatalError() }; public func reloadTimelines(ofKind kind: String) { fatalError() } }
 
 public protocol TimelineEntry { var date: Date { get } }

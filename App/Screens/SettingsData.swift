@@ -23,6 +23,7 @@ struct SettingsData: View {
             Button("Back up to a file") { export(backup: true) }
                 .fileExporter(isPresented: $exporting, document: file, contentType: isBackup ? UTType.json : UTType.commaSeparatedText, defaultFilename: filename, onCompletion: finished)
             SettingsRestore()
+            SettingsImport()
             Button("Export sets as CSV") { export(backup: false) }
         } header: {
             Text("Your data")
@@ -54,6 +55,65 @@ struct SettingsData: View {
     private func finished(_ result: Result<URL, Error>) {
         if case .success = result, isBackup {
             model.updateProfile { $0.lastBackupAt = nowMs() }
+        }
+    }
+}
+
+/// Pick a Strong or Hevy export, look it over, add it.
+private struct SettingsImport: View {
+    @Environment(AppModel.self) private var model
+    @State private var picking = false
+    @State private var reading = false
+    @State private var source: ImportSource?
+    @State private var last: WorkoutImport.Receipt?
+    @State private var problem: String?
+
+    var body: some View {
+        Button { picking = true } label: {
+            HStack {
+                Text("Import from Strong or Hevy")
+                if reading {
+                    Spacer()
+                    ProgressView()
+                }
+            }
+        }
+        .disabled(reading)
+        .fileImporter(isPresented: $picking, allowedContentTypes: [UTType.commaSeparatedText, UTType.plainText], onCompletion: read)
+        .sheet(item: $source) { chosen in
+            ImportView(source: chosen) { last = $0 }
+        }
+        .alert("Not imported", isPresented: Binding(get: { problem != nil }, set: { if !$0 { problem = nil } })) {
+            Button("OK") { problem = nil }
+        } message: {
+            Text(problem ?? "")
+        }
+        if let added = last, !added.sessionIds.isEmpty {
+            Button("Undo last import (\(plural(added.sessionIds.count, "workout")))") {
+                model.undoImport(added)
+                last = nil
+            }
+        }
+    }
+
+    private func read(_ result: Result<URL, Error>) {
+        guard case .success(let url) = result else { return }
+        let scoped = url.startAccessingSecurityScopedResource()
+        defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+        guard let data = try? Data(contentsOf: url) else {
+            problem = "That file couldn’t be read. Nothing was changed."
+            return
+        }
+        let options = WorkoutImport.Options(unit: model.unit)
+        reading = true
+        Task {
+            do {
+                let parsed = try await readImport(data, options)
+                source = ImportSource(data: data, options: options, parsed: parsed)
+            } catch {
+                problem = error.localizedDescription
+            }
+            reading = false
         }
     }
 }
@@ -144,7 +204,7 @@ struct SettingsDelete: View {
                     }
                 }
         } footer: {
-            Text("Removes your profile, routines, workouts and custom exercises from this device. To clear an Apple Watch too, delete Platewise there.")
+            Text("Removes your profile, routines, workouts and custom exercises from this iPhone, and from your Apple Watch the next time it connects. Copies in Apple Health stay.")
         }
     }
 

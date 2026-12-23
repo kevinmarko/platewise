@@ -7,7 +7,7 @@ Make routines, log sets, see the bar loaded for you. Native SwiftUI. No account,
 1. Open `Platewise.xcodeproj` in Xcode 16 or later.
 2. Xcode > Settings > Accounts: add your Apple Account if it is not there.
 3. Xcode > Settings > Components: install iOS and watchOS if either shows a Get button. The build needs both, even without a Watch.
-4. Click the blue Platewise project, then for each of the three targets (Platewise, PlatewiseWidgets, PlatewiseWatch): Signing & Capabilities > Team > your name (Personal Team).
+4. Click the blue Platewise project, then for each of these targets (Platewise, PlatewiseWidgets, PlatewiseWatch; PlatewiseUITests only if you run the tests): Signing & Capabilities > Team > your name (Personal Team).
    If Xcode says the bundle identifier is taken, change `BUNDLE_PREFIX` in `Config.xcconfig` to something of your own.
 5. Connect the iPhone by cable, unlock it and tap Trust. On the iPhone: Settings > Privacy & Security > Developer Mode > on, then restart it.
 6. Choose the Platewise scheme and your iPhone at the top, then press Run.
@@ -19,6 +19,14 @@ With a free account the app stops opening after 7 days. Press Run again to renew
 ## Bring data over from the web app
 
 Web app: Settings > Back up. Save the file to iCloud Drive or AirDrop it. iPhone app: Restore a backup, on the first screen or in Settings.
+
+## Bring data over from Strong or Hevy
+
+Export a CSV in that app, save it to Files, then in Platewise: Settings > import. You see what will be added first, and can undo it.
+
+## Let GitHub build it
+
+Put this folder in a GitHub repository. `.github/workflows/build.yml` then builds the iPhone, widget and Watch apps on a Mac at GitHub, runs all tests and saves screenshots of every screen.
 
 ## Layout
 

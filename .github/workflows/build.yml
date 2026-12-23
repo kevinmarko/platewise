@@ -1,0 +1,145 @@
+# Builds the app, widget and Watch app, runs the Kit tests and the screen tests.
+# Runner images and their Xcode versions: https://github.com/actions/runner-images
+name: Build and test
+
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  build:
+    runs-on: macos-26
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Pick the newest stable Xcode
+        run: |
+          mkdir -p "$RUNNER_TEMP/out"
+          # Only plain version numbers: betas and release candidates have a suffix.
+          newest=$(ls -d /Applications/Xcode_*.app | grep -E '/Xcode_[0-9]+(\.[0-9]+)*\.app$' | sort -V | tail -1)
+          test -n "$newest"
+          echo "DEVELOPER_DIR=$newest/Contents/Developer" >> "$GITHUB_ENV"
+          DEVELOPER_DIR="$newest/Contents/Developer" xcodebuild -version | tee "$RUNNER_TEMP/out/xcode.txt"
+
+      - name: Install simulator platforms if missing
+        run: |
+          have() { # platform, sdk
+            version=$(xcrun --sdk "$2" --show-sdk-version | cut -d. -f1,2)
+            xcrun simctl list runtimes available | grep "^$1 $version" >/dev/null
+          }
+          have iOS iphonesimulator || xcodebuild -downloadPlatform iOS
+          have watchOS watchsimulator || xcodebuild -downloadPlatform watchOS
+          xcrun simctl list runtimes available
+
+      - name: Kit tests
+        run: swift test --package-path PlatewiseKit 2>&1 | tee "$RUNNER_TEMP/out/kit-tests.log"
+
+      - name: Choose an iPhone simulator
+        run: |
+          udid=$(xcrun simctl list devices available --json | python3 -c '
+          import json, re, subprocess, sys
+          sdk = subprocess.check_output(["xcrun", "--sdk", "iphonesimulator", "--show-sdk-version"], text=True).strip().split(".")
+          found = []
+          for runtime, devices in json.load(sys.stdin)["devices"].items():
+              m = re.search(r"SimRuntime\.iOS-(\d+)-(\d+)", runtime)
+              if not m:
+                  continue
+              version = (int(m.group(1)), int(m.group(2)))
+              for d in devices:
+                  if d["name"].startswith("iPhone"):
+                      exact = version == (int(sdk[0]), int(sdk[1]) if len(sdk) > 1 else 0)
+                      plain = bool(re.fullmatch(r"iPhone \d+", d["name"]))
+                      found.append(((exact, version, plain, d["name"]), d["udid"]))
+          print(max(found)[1])
+          ')
+          echo "UDID=$udid" >> "$GITHUB_ENV"
+          xcrun simctl list devices available | grep "$udid"
+
+      - name: Build app, widget and Watch app
+        run: |
+          xcodebuild build-for-testing \
+            -project Platewise.xcodeproj -scheme Platewise -configuration Debug \
+            -destination "platform=iOS Simulator,id=$UDID" \
+            -derivedDataPath "$RUNNER_TEMP/derived" \
+            CODE_SIGNING_ALLOWED=NO 2>&1 | tee "$RUNNER_TEMP/out/build.log" | { grep -E "error:|\*\* " || true; }
+
+      - name: Screen tests
+        run: |
+          xcrun simctl bootstatus "$UDID" -b
+          xcodebuild test-without-building \
+            -project Platewise.xcodeproj -scheme Platewise -configuration Debug \
+            -destination "platform=iOS Simulator,id=$UDID" \
+            -derivedDataPath "$RUNNER_TEMP/derived" \
+            -resultBundlePath "$RUNNER_TEMP/out/Platewise.xcresult" \
+            -parallel-testing-enabled NO \
+            -retry-tests-on-failure -test-iterations 2 \
+            CODE_SIGNING_ALLOWED=NO 2>&1 | tee "$RUNNER_TEMP/out/ui-tests.log" | { grep -E "Test Case|Test case|error:|\*\* " || true; }
+
+      - name: Collect screenshots and errors
+        if: always()
+        run: |
+          out="$RUNNER_TEMP/out"
+          mkdir -p "$out/screenshots"
+          if [ -d "$out/Platewise.xcresult" ]; then
+            xcrun xcresulttool export attachments --path "$out/Platewise.xcresult" --output-path "$out/screenshots" || true
+          fi
+          # Give the exported files the names the tests chose.
+          python3 - "$out/screenshots" <<'PY'
+          import json, os, re, sys
+          folder = sys.argv[1]
+          manifest = os.path.join(folder, "manifest.json")
+          if os.path.exists(manifest):
+              for test in json.load(open(manifest)):
+                  for a in test.get("attachments", []):
+                      old = os.path.join(folder, a.get("exportedFileName", ""))
+                      name = a.get("suggestedHumanReadableName", "")
+                      if os.path.isfile(old) and name:
+                          stem, ext = os.path.splitext(re.sub(r"[^A-Za-z0-9._-]", "_", name))
+                          stem = re.sub(r"_\d+_[0-9A-Fa-f-]{36}$", "", stem)
+                          new, n = os.path.join(folder, stem + ext), 2
+                          while os.path.exists(new):
+                              new, n = os.path.join(folder, f"{stem}-{n}{ext}"), n + 1
+                          os.rename(old, new)
+          PY
+          for log in "$out"/*.log; do
+            [ -f "$log" ] || continue
+            grep -E "error:|error -|: fatal|Fatal error|Testing failed|\*\* [A-Z ]*FAILED|Test [Cc]ase .* failed|Executed .* with [1-9][0-9]* failure" "$log" \
+              | awk '!seen[$0]++' | head -200 | sed "s|^|$(basename "$log"): |"
+          done > "$out/errors.txt" || true
+          [ -s "$out/errors.txt" ] || echo "No errors found in the logs." > "$out/errors.txt"
+          { echo '### Errors'; echo '```'; head -60 "$out/errors.txt"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload errors and screenshots
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: errors-and-screenshots
+          path: |
+            ${{ runner.temp }}/out/errors.txt
+            ${{ runner.temp }}/out/xcode.txt
+            ${{ runner.temp }}/out/screenshots
+          if-no-files-found: warn
+          retention-days: 14
+
+      - name: Upload test results
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: xcresult
+          path: ${{ runner.temp }}/out/Platewise.xcresult
+          if-no-files-found: warn
+          retention-days: 14

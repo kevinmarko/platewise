@@ -40,11 +40,22 @@ struct RoutineEditor: View {
         }
         .navigationTitle("Edit routine")
         .navigationBarTitleDisplayMode(.inline)
-        .toolbar { ToolbarItem(placement: .primaryAction) { EditButton() } }
+        .toolbar {
+            ToolbarItem(placement: .primaryAction) { shareButton }
+            ToolbarItem(placement: .primaryAction) { EditButton() }
+        }
         .sheet(item: $sheet) { which in sheetContent(which) }
         .startProblemAlert($problem)
         .sensoryFeedback(.impact, trigger: changes)
         .task { await openPickerIfNew() }
+    }
+
+    /// Sends the routine as text that the other person can paste.
+    @ViewBuilder private var shareButton: some View {
+        if let routine = model.routine(id), routine.days.contains(where: { !$0.exercises.isEmpty }) {
+            ShareLink(item: RoutineText.share(routine, library: model.library)) { Image(systemName: "square.and.arrow.up") }
+                .accessibilityLabel("Share routine")
+        }
     }
 
     private func openPickerIfNew() async {

@@ -21,7 +21,7 @@ struct SettingsHealthApp: View {
         } header: {
             Text("Apple Health")
         } footer: {
-            Text("Each finished workout is saved as strength training, with when it started and how long it took. Your sets and weights stay in Platewise.")
+            Text("Each finished workout is saved as strength training, with when it started and how long it took. If your Apple Watch took part, it saves the workout with your heart rate. Your sets and weights stay in Platewise.")
         }
     }
 
@@ -44,6 +44,7 @@ struct SettingsHealthApp: View {
 }
 
 struct SettingsAlertsAndWatch: View {
+    @Environment(AppModel.self) private var model
     @Environment(PhoneServices.self) private var services
 
     var body: some View {
@@ -54,8 +55,12 @@ struct SettingsAlertsAndWatch: View {
         } footer: {
             Text("A notification tells you when rest ends while your iPhone is locked or you are in another app.")
         }
-        Section("Apple Watch") {
+        Section {
             watch
+        } header: {
+            Text("Apple Watch")
+        } footer: {
+            if services.watchInstalled { Text("A workout shows on both. Open Platewise on your watch to log there and see your heart rate, or let your iPhone open it.") }
         }
     }
 
@@ -79,6 +84,7 @@ struct SettingsAlertsAndWatch: View {
             Text("Platewise isn’t on your watch yet. Install it from the Watch app on your iPhone.")
         } else {
             LabeledContent("Last sent", value: services.lastWatchSync?.formatted(date: .abbreviated, time: .shortened) ?? "Not yet")
+            Toggle("Open on watch when I start a workout", isOn: Binding(get: { model.profile?.openWatchApp == true }, set: { on in model.updateProfile { $0.openWatchApp = on } }))
             Button("Send to Watch now") { services.syncWatchNow() }
         }
     }

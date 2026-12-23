@@ -1,3 +1,4 @@
+import HealthKit
 import PlatewiseKit
 import SwiftUI
 import WatchKit
@@ -20,6 +21,8 @@ struct PlatewiseWatchApp: App {
 
 final class WatchDelegate: NSObject, WKApplicationDelegate {
     func applicationDidFinishLaunching() { WatchServices.shared.start() }
+    /// The iPhone opened this app because a workout started there (a setting, off at first).
+    func handle(_ workoutConfiguration: HKWorkoutConfiguration) { WatchServices.shared.openedByPhone() }
     /// Called when the app comes back after crashing during a workout.
     func handleActiveWorkoutRecovery() { WatchServices.shared.recover() }
 }
@@ -34,7 +37,7 @@ struct WatchRoot: View {
         content
             .tint(WatchTheme.plate(accent))
             .environment(\.plateAccent, accent)
-            .onChange(of: phase, initial: true) { _, now in if now == .active { services.becameActive() } }
+            .onChange(of: phase, initial: true) { _, now in if now == .active { services.becameActive() } else if now == .background { services.leftScreen() } }
             .alert(services.problem ?? "", isPresented: Binding(get: { services.problem != nil }, set: { if !$0 { services.problem = nil } })) {
                 Button("OK") { services.problem = nil }
             }

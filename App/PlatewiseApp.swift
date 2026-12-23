@@ -13,13 +13,16 @@ enum AppTab: Hashable { case today, routines, history, progress }
 @main
 struct PlatewiseApp: App {
     @State private var model: AppModel
-    @State private var router = Router()
+    @State private var router: Router
     @State private var services: PhoneServices
 
     init() {
-        let model = AppModel()
+        let model = LaunchModel.make() // AppModel(), or test data in Debug
         _model = State(initialValue: model)
         _services = State(initialValue: PhoneServices(model: model))
+        let router = Router()
+        _router = State(initialValue: router)
+        IntentsBridge.connect(model: model, router: router)
     }
     var body: some Scene {
         WindowGroup {
@@ -39,6 +42,7 @@ struct RootView: View {
             .environment(\.plateAccent, accent)
             .tint(Theme.plate(accent))
             .modifier(SaveErrorAlert())
+            .modifier(DeepLinks())
     }
 }
 

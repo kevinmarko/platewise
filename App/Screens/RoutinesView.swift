@@ -11,6 +11,7 @@ struct RoutinesView: View {
     @Environment(Router.self) private var router
     @State private var path: [RoutinesRoute] = []
     @State private var showReadyMade = false
+    @State private var showPaste = false
     @State private var undo: RoutineUndo?
     @State private var problem: StartProblem?
 
@@ -21,7 +22,10 @@ struct RoutinesView: View {
                 .navigationTitle("Routines")
                 .toolbar {
                     ToolbarItem(placement: .primaryAction) {
-                        Button { create() } label: { Image(systemName: "plus") }
+                        Menu {
+                            Button { create() } label: { Label("Empty routine", systemImage: "plus") }
+                            Button { showPaste = true } label: { Label("Type or paste a routine", systemImage: "doc.on.clipboard") }
+                        } label: { Image(systemName: "plus") }
                             .accessibilityLabel("New routine")
                     }
                 }
@@ -30,6 +34,13 @@ struct RoutinesView: View {
         }
         .sheet(isPresented: $showReadyMade) {
             ReadyMadeView { routine in use(routine) }
+        }
+        .sheet(isPresented: $showPaste) {
+            PasteRoutineView { routine in
+                model.addRoutine(routine)
+                showPaste = false
+                path = [.editor(routine.id, adding: false)]
+            }
         }
         .startProblemAlert($problem)
         .onAppear { openRequested() }
@@ -57,6 +68,7 @@ struct RoutinesView: View {
                     .foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)
                 Button("New routine") { create() }.buttonStyle(.primary)
+                Button("Type or paste a routine") { showPaste = true }.buttonStyle(.secondary)
                 Button("Start from a ready-made routine") { showReadyMade = true }.buttonStyle(.secondary)
                 Button("Exercise library") { path.append(.library) }.frame(minHeight: 44)
             }
@@ -125,6 +137,7 @@ struct RoutinesView: View {
         if routine.id != model.profile?.activeRoutineId {
             Button { model.updateProfile { $0.activeRoutineId = routine.id } } label: { Label("Show on Today", systemImage: "dumbbell") }
         }
+        ShareLink(item: RoutineText.share(routine, library: model.library)) { Label("Share", systemImage: "square.and.arrow.up") }
         Button { _ = model.duplicateRoutine(routine.id) } label: { Label("Duplicate", systemImage: "plus.square.on.square") }
         Button(role: .destructive) { delete(routine) } label: { Label("Delete", systemImage: "trash") }
     }

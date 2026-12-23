@@ -85,6 +85,7 @@ extension UIColor {
     public class var systemGray5: UIColor { fatalError() }
     public class var systemGray6: UIColor { fatalError() }
 }
+public struct UIBackgroundTaskIdentifier: RawRepresentable, Hashable, Sendable { public var rawValue: Int; public init(rawValue: Int) { fatalError() }; public static let invalid = UIBackgroundTaskIdentifier(rawValue: 0) }
 @MainActor open class UIApplication: NSObject {
     public static var shared: UIApplication { fatalError() }
     public var isIdleTimerDisabled: Bool { get { fatalError() } set {} }
@@ -96,6 +97,8 @@ extension UIColor {
     public func canOpenURL(_ url: URL) -> Bool { fatalError() }
     public enum State: Int, Sendable { case active, inactive, background }
     public var applicationState: State { fatalError() }
+    public func beginBackgroundTask(withName taskName: String?, expirationHandler handler: (@MainActor @Sendable () -> Void)? = nil) -> UIBackgroundTaskIdentifier { fatalError() }
+    public nonisolated func endBackgroundTask(_ identifier: UIBackgroundTaskIdentifier) { fatalError() }
     public nonisolated static var didBecomeActiveNotification: NSNotification.Name { fatalError() }
     public nonisolated static var willResignActiveNotification: NSNotification.Name { fatalError() }
     public nonisolated static var didEnterBackgroundNotification: NSNotification.Name { fatalError() }

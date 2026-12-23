@@ -30,6 +30,7 @@ struct WorkoutFinishSheet: View {
                 if done > 0 {
                     Button("Finish") { onFinish(fatigue, note) }
                         .buttonStyle(.primary)
+                        .accessibilityIdentifier("confirmFinish")
                         .padding(.horizontal, 16)
                         .padding(.bottom, 8)
                 }

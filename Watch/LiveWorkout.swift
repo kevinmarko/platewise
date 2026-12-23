@@ -11,9 +11,18 @@ final class LiveWorkout: NSObject {
     var onRunning: (Bool) -> Void = { _ in }
     /// Another app started a workout, or Health stopped this one.
     var onLost: () -> Void = {}
+    /// Whether a finished workout ended up in Health.
+    var onSaved: (String, Bool) -> Void = { _, _ in }
+    /// Only one device may save a workout (rule 10 in LiveLink).
+    var maySave: (String) -> Bool = { _ in true }
     private(set) var running = false { didSet { if running != oldValue { onRunning(running) } } }
     /// True while asking for permission, starting or recovering.
     private(set) var busy = false
+    /// The lifter allowed this app to save workouts.
+    var allowed: Bool { store.authorizationStatus(for: HKObjectType.workoutType()) == .sharingAuthorized }
+    /// Nothing is being started, recorded or saved.
+    var idle: Bool { session == nil && !busy && saving == nil }
+    private var saving: String?
 
     private let store = HKHealthStore()
     private var session: HKWorkoutSession?
@@ -26,7 +35,11 @@ final class LiveWorkout: NSObject {
         set { UserDefaults.standard.set(newValue, forKey: "live.workoutId") }
     }
 
-    func begin(_ id: String, stillWanted: @escaping () -> Bool) {
+    /// A save began for this workout but the app was closed before the outcome was known.
+    func wasSaving(_ id: String) -> Bool { UserDefaults.standard.string(forKey: "live.saving") == id }
+
+    /// `from` is given when the lifter joins a workout that is already going on the iPhone.
+    func begin(_ id: String, from: Date? = nil, stillWanted: @escaping () -> Bool) {
         guard session == nil, !busy, lostId != id, HKHealthStore.isHealthDataAvailable() else { return }
         busy = true
         Task {
@@ -35,10 +48,10 @@ final class LiveWorkout: NSObject {
             // Shows a sheet the first time only.
             try? await store.requestAuthorization(toShare: share, read: read)
             busy = false
-            if stillWanted() { startSession(id) }
+            if stillWanted() { startSession(id, from: from) } else { onSaved(id, false) }
         }
     }
-    private func startSession(_ id: String) {
+    private func startSession(_ id: String, from: Date?) {
         guard session == nil else { return }
         let configuration = HKWorkoutConfiguration()
         configuration.activityType = .traditionalStrengthTraining
@@ -48,7 +61,9 @@ final class LiveWorkout: NSObject {
         workoutId = id
         let now = Date()
         s.startActivity(with: now)
-        builder?.beginCollection(withStart: now) { _, _ in }
+        guard let b = builder else { return }
+        // Health then shows the whole workout. If it does not accept a start in the past, the part from now on is recorded.
+        b.beginCollection(withStart: from ?? now) { ok, _ in if !ok && from != nil { b.beginCollection(withStart: now) { _, _ in } } }
     }
     private func attach(_ s: HKWorkoutSession) {
         let b = s.associatedWorkoutBuilder()
@@ -59,31 +74,40 @@ final class LiveWorkout: NSObject {
         builder = b
     }
     /// After a crash or relaunch. `activeId` is the workout still being logged; `endOf` gives the end of a finished one.
-    func recover(activeId: String?, endOf: @escaping (String) -> Date?, stillWanted: @escaping () -> Bool) {
+    func recover(activeId: String?, from: Date?, endOf: @escaping (String) -> Date?, stillWanted: @escaping () -> Bool) {
         guard session == nil, !busy, HKHealthStore.isHealthDataAvailable() else { return }
         busy = true
         Task {
             let found = try? await store.recoverActiveWorkoutSession()
             busy = false
             guard let found else {
-                if let activeId { begin(activeId, stillWanted: stillWanted) }
+                if let activeId { begin(activeId, from: from, stillWanted: stillWanted) }
+                onRecovered()
                 return
             }
             attach(found)
             if let activeId, stillWanted() { workoutId = activeId; running = found.state == .running }
-            else if let end = workoutId.flatMap(endOf) { finish(at: end) }
+            else if let id = workoutId, let end = endOf(id), maySave(id) { finish(id, at: end) }
             else { discard() }
+            onRecovered()
         }
     }
 
-    /// Stops the session; Health saves the workout once it reports that it has stopped.
-    func finish(at end: Date) {
-        guard let session else { return }
+    /// Called after `recover` looked for a session.
+    var onRecovered: () -> Void = {}
+
+    /// Stops the session; Health saves the workout once it reports that it has stopped. Always answered through `onSaved`.
+    func finish(_ id: String, at end: Date) {
+        guard let session else {
+            // While permission is being asked, the answer comes from there.
+            if !busy && saving != id { onSaved(id, false) }
+            return
+        }
         let end = max(end, session.startDate ?? end)
         switch session.state {
         case .running, .paused: session.stopActivity(with: end)
         case .stopped: save(end)
-        default: discard()
+        default: discard(); onSaved(id, false)
         }
     }
     func discard() {
@@ -95,17 +119,26 @@ final class LiveWorkout: NSObject {
     private func save(_ end: Date) {
         guard let s = session, let b = builder else { return }
         var metadata: [String: Any] = [HKMetadataKeyWorkoutBrandName: "Platewise"]
-        if let workoutId { metadata[HKMetadataKeyExternalUUID] = workoutId }
+        let id = workoutId
+        if let id { metadata[HKMetadataKeyExternalUUID] = id }
+        saving = id
+        // Kept on disk: if the app dies now, a missing entry is better than two.
+        UserDefaults.standard.set(id, forKey: "live.saving")
         session = nil; builder = nil; workoutId = nil; running = false
         Task {
             try? await b.addMetadata(metadata)
+            var saved = allowed
             do {
                 try await b.endCollection(at: end)
                 _ = try await b.finishWorkout()
             } catch {
                 // No permission to save. The workout is still in Platewise.
+                saved = false
             }
             s.end()
+            saving = nil
+            if let id { onSaved(id, saved) }
+            UserDefaults.standard.removeObject(forKey: "live.saving")
         }
     }
     private func changed(_ s: HKWorkoutSession, to state: HKWorkoutSessionState, at date: Date) {
@@ -116,7 +149,7 @@ final class LiveWorkout: NSObject {
         case .ended:
             // Not by us: finish() and discard() let go of the session first. Keep the part that was measured.
             lostId = workoutId
-            save(date)
+            if let id = workoutId, !maySave(id) { discard() } else { save(date) }
             onLost()
         default: break
         }

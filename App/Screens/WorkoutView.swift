@@ -10,6 +10,8 @@ struct WorkoutView: View {
     /// Finishing sets model.active to nil, so the summary is kept here.
     @State private var finished: Session?
     @State private var showFinish: Bool = false
+    /// The workout last shown, to find its summary when it is finished on the Watch.
+    @State private var shownId: String?
 
     var body: some View {
         content
@@ -18,17 +20,20 @@ struct WorkoutView: View {
             }
             .modifier(SaveErrorAlert())
             .modifier(RestAlert(enabled: finished == nil))
-            .onAppear { keepAwake() }
+            .onAppear { keepAwake(); shownId = model.active?.id }
             .onDisappear { UIApplication.shared.isIdleTimerDisabled = false }
             .onChange(of: scenePhase) { _, _ in keepAwake() }
             .onChange(of: finished?.id) { _, _ in keepAwake() }
             .onChange(of: model.active?.id) { _, id in
-                if id == nil && finished == nil { close() }
+                if let id { shownId = id; return }
+                showFinish = false
+                if finished == nil { finished = endedElsewhere }
+                if finished == nil { close() }
             }
     }
 
     @ViewBuilder private var content: some View {
-        if let finished {
+        if let finished = finished ?? (model.active == nil ? endedElsewhere : nil) {
             WorkoutSummaryView(session: finished, onDone: close)
         } else if let session = model.active {
             WorkoutLogger(session: session, onMinimise: close, onFinish: { showFinish = true })
@@ -38,6 +43,7 @@ struct WorkoutView: View {
         }
     }
 
+    private var endedElsewhere: Session? { shownId.flatMap { model.session($0) } }
     private func close() { router.showWorkout = false }
     private func keepAwake() {
         let wanted: Bool = model.profile?.keepAwake == true && finished == nil && scenePhase == .active

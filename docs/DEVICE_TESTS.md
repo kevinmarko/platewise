@@ -28,4 +28,14 @@ The simulator cannot test most of this. Use a routine with a short rest (30 seco
 21. Refuse Health for the Watch app. Logging still works, and it asks to send notifications for the end of a rest.
 22. Start another app's workout during yours. Your sets stay, and Platewise says Health stopped recording.
 
+## One workout on both
+23. Start on the iPhone, then open Platewise on the Watch: same workout. Log on each in turn; both move on, and both signal the end of a rest. With the iPhone locked, the Watch may tap twice (its own tap and the iPhone's notification).
+24. The heart rate shows under the clock on the iPhone within about 20 seconds. Undo, Skip and +15 s on one side show on the other.
+25. Start on the Watch with the iPhone app closed, then open it: the workout is in progress there. Log a set on it.
+26. Switch the iPhone to flight mode with Bluetooth off. Log different sets on both, then reconnect: every set is there once. Repeat, and finish on one of them while apart.
+27. Finish on the iPhone while the Watch follows. Health shows one workout, with heart rate and the full duration, even if the Watch joined late. Repeat without opening the Watch app, and with Health refused on the Watch: one workout, no heart rate.
+28. Force-quit each app in turn during a shared workout and open it again. Nothing is lost.
+29. With "Open on watch when I start a workout" off, starting on the iPhone must not open the Watch app. Turn it on and start: it opens.
+30. Delete everything on the iPhone. The Watch goes back to "Set up on your iPhone".
+
 If something fails, note its number and what you saw.

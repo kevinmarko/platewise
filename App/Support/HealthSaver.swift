@@ -2,7 +2,7 @@ import Foundation
 import HealthKit
 import PlatewiseKit
 
-/// Writes finished iPhone workouts to Apple Health. Asks only for permission to write workouts and records no calories, because none were measured.
+/// Writes finished workouts to Apple Health, unless the Watch does. Asks only for permission to write workouts and records no calories, because none were measured.
 /// Editing or deleting a workout in Platewise later does not change the copy in Health.
 @MainActor
 final class HealthSaver {
@@ -28,19 +28,27 @@ final class HealthSaver {
         let share: Set<HKSampleType> = [HKObjectType.workoutType()]
         do { try await store.requestAuthorization(toShare: share, read: []); return true } catch { return false }
     }
-    /// The Watch saves its own workouts.
     func finished(_ s: Session) {
-        guard s.source == nil, !saved.contains(s.id), !waiting.contains(s.id) else { return }
+        guard !saved.contains(s.id), !waiting.contains(s.id) else { return }
         waiting.append(s.id)
     }
     func forgetWaiting() { waiting = [] }
+    /// Opens the Watch app with a strength workout. Fails quietly without a Watch.
+    func openWatchApp() async {
+        guard HKHealthStore.isHealthDataAvailable() else { return }
+        let configuration = HKWorkoutConfiguration()
+        configuration.activityType = .traditionalStrengthTraining
+        configuration.locationType = .indoor
+        try? await store.startWatchApp(toHandle: configuration)
+    }
 
-    /// Saves what is waiting. A workout is marked as saved before the attempt and unmarked if that fails,
+    /// Saves what is waiting and is this iPhone's to save (rule 10 in LiveLink). A workout is marked as saved before the attempt and unmarked if that fails,
     /// so a crash in between can lose a Health entry but never write two.
-    func saveWaiting(_ find: (String) -> Session?) async {
+    func saveWaiting(_ find: (String) -> Session?, keeper: (Session) -> HealthKeeper) async {
         for id in waiting {
+            if let s = find(id), keeper(s) == .watch { continue }
             waiting.removeAll { $0 == id }
-            guard !saved.contains(id), let s = find(id), let ended = s.endedAt else { continue }
+            guard !saved.contains(id), let s = find(id), let ended = s.endedAt, keeper(s) == .phone else { continue }
             saved.append(id)
             do { try await save(s, ended: ended) } catch { saved.removeAll { $0 == id }; waiting.append(id) }
         }

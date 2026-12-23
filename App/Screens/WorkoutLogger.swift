@@ -59,6 +59,25 @@ struct WorkoutToast: Identifiable {
     var undo: () -> Void
 }
 
+/// Under the clock: heart rate from the Watch, or a watch symbol while there is none.
+private struct WorkoutWatchStatus: View {
+    @Environment(PhoneServices.self) private var services
+    var body: some View {
+        if services.watchFollowing {
+            if let bpm = services.liveHeartRate {
+                HStack(spacing: 3) {
+                    Image(systemName: "heart.fill").foregroundStyle(.red)
+                    Text("\(bpm)").monospacedDigit()
+                }
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel("Heart rate \(bpm)")
+            } else {
+                Image(systemName: "applewatch").accessibilityLabel("Also on your Apple Watch")
+            }
+        }
+    }
+}
+
 struct WorkoutLogger: View {
     let session: Session
     let onMinimise: () -> Void
@@ -106,6 +125,16 @@ struct WorkoutLogger: View {
             Text("This also deletes the sets you logged for it.")
         }
         .sensoryFeedback(.success, trigger: logged)
+        .onChange(of: doneSets) { old, now in follow(now.subtracting(old)) }
+    }
+
+    private var doneSets: Set<String> { Set(session.exercises.flatMap(\.sets).filter(\.done).map(\.id)) }
+    /// Sets logged on the Watch: drop what was typed for them here and move on, unless another exercise is open.
+    private func follow(_ new: Set<String>) {
+        guard !new.isEmpty else { return }
+        for id in new { memory.drafts[id] = nil }
+        let here = session.exercises.first { $0.id == memory.exerciseId }
+        if let here, here.sets.contains(where: { new.contains($0.id) }) { memory.select(nil) }
     }
 
     @ToolbarContentBuilder private var bar: some ToolbarContent {
@@ -129,7 +158,12 @@ struct WorkoutLogger: View {
                 .monospacedDigit()
                 .multilineTextAlignment(.center)
                 .frame(width: 100)
-            if session.isDeload == true { Text("Deload").font(.caption).foregroundStyle(.secondary) }
+            HStack(spacing: 6) {
+                if session.isDeload == true { Text("Deload") }
+                WorkoutWatchStatus()
+            }
+            .font(.caption)
+            .foregroundStyle(.secondary)
         }
         .accessibilityElement(children: .combine)
     }
@@ -336,7 +370,7 @@ struct WorkoutLogger: View {
 
     @ViewBuilder private func editButtons(_ c: WorkoutCurrent, _ set: SetLog) -> some View {
         Button("Mark not done") {
-            model.updateSet(c.entry.id, set.id) { $0.done = false; $0.completedAt = nil }
+            model.unlogSet(c.entry.id, set.id)
             memory.select(c.entry.id, set: set.id)
         }
         .buttonStyle(.secondary)
@@ -364,7 +398,7 @@ struct WorkoutLogger: View {
         keyboardRound += 1
         logged += 1
         toast = WorkoutToast(text: "Logged \(workoutSetText(c.weightKg, c.reps, c.exercise, model.unit))") {
-            model.undo(done)
+            guard model.undo(done) else { return } // already undone on the Watch
             memory.select(done.exerciseEntryId, set: done.setId)
             // What was typed stays on screen, so logging again carries the weight forward again.
             memory.drafts[done.setId] = typed
