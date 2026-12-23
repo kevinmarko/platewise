@@ -30,7 +30,7 @@ struct HistoryView: View {
             Text("After your first workout, its day is marked on a calendar here and every set is listed below.")
         } actions: {
             Button("Go to Today") { router.tab = .today }
-                .buttonStyle(.borderedProminent)
+                .buttonStyle(.primary)
         }
     }
     private var list: some View {

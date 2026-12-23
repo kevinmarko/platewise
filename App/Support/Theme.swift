@@ -11,6 +11,15 @@ enum Theme {
         case .yellow: Color(red: 0.96, green: 0.74, blue: 0.04)
         }
     }
+    /// For text and icons. Lighter in dark mode, where the plate colours are too dim to read on black.
+    static func ink(_ a: Accent, dark: Bool) -> Color {
+        switch a {
+        case .red: dark ? Color(red: 1, green: 0.42, blue: 0.48) : plate(a)
+        case .blue: dark ? Color(red: 0.5, green: 0.69, blue: 1) : plate(a)
+        case .green: dark ? Color(red: 0.36, green: 0.82, blue: 0.57) : plate(a)
+        case .yellow: dark ? plate(a) : Color(red: 0.48, green: 0.35, blue: 0)
+        }
+    }
     static let plateWhite = Color(red: 0.95, green: 0.945, blue: 0.93)
     static let steel = Color(red: 0.55, green: 0.55, blue: 0.59)
     /// Text on the accent colour.

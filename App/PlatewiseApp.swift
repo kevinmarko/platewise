@@ -37,11 +37,12 @@ struct PlatewiseApp: App {
 
 struct RootView: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.colorScheme) private var scheme
     var body: some View {
         let accent = model.profile?.accent ?? .red
         Group { if model.profile == nil { OnboardingView() } else { MainTabs() } }
             .environment(\.plateAccent, accent)
-            .tint(Theme.plate(accent))
+            .tint(Theme.ink(accent, dark: scheme == .dark))
             .modifier(SaveErrorAlert())
             .modifier(DeepLinks())
     }

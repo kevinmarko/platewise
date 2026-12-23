@@ -4,6 +4,7 @@ name: Build and test
 
 on:
   push:
+    paths-ignore: ['**.md', 'docs/**', 'stubs/**', 'tools/**']
   workflow_dispatch:
 
 permissions:

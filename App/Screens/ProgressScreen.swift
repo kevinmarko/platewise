@@ -40,7 +40,7 @@ struct ProgressScreen: View {
             Text("After your first workout you will see sets per muscle, your estimated 1-rep max for each lift, workouts per week and records.")
         } actions: {
             Button("Go to Today") { router.tab = .today }
-                .buttonStyle(.borderedProminent)
+                .buttonStyle(.primary)
         }
         .listRowSeparator(.hidden)
     }
