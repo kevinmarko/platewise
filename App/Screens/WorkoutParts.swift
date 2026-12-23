@@ -40,6 +40,8 @@ struct WorkoutBand<Options: View>: View {
         }
         // Without this a tap anywhere in the list row would press every button in it.
         .buttonStyle(.borderless)
+        // Otherwise the menu button is tinted accent on accent.
+        .tint(Theme.onAccent(accent))
     }
 
     private var position: String {

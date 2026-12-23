@@ -30,6 +30,7 @@ errors() { grep -E '(^|: )(error|fatal error):' "$1" | sed -e "s#$WORK/src/##g" 
 report() { # logfile; PW_VERBOSE=1 prints the raw compiler output (with candidate notes)
     [ -n "${PW_VERBOSE:-}" ] && { sed -e "s#$WORK/src/##g" -e "s#$ROOT/##g" "$1"; return; }
     local out; out="$(errors "$1")"
+    if grep -q 'unable to type-check' <<<"$out"; then out+=$'\n(hint: "unable to type-check" usually means a wrong label or type somewhere in that body; split it into smaller views to locate it)'; fi
     if [ -n "$out" ]; then echo "$out"; else echo "swiftc failed without a diagnostic:"; tail -20 "$1"; fi
 }
 

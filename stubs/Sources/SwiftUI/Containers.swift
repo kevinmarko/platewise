@@ -273,3 +273,14 @@ public struct ZStackLayout: Layout {
     public func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout Void) -> CGSize { fatalError() }
     public func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout Void) { fatalError() }
 }
+
+#if !WATCH_STUB
+public struct GroupBox<Label: View, Content: View>: View {
+    public typealias Body = Never
+    public init(@ViewBuilder content: () -> Content, @ViewBuilder label: () -> Label) { fatalError() }
+}
+extension GroupBox where Label == EmptyView { public init(@ViewBuilder content: () -> Content) { fatalError() } }
+extension GroupBox where Label == SwiftUI.Label<Text, EmptyView> {
+    public init(_ titleKey: LocalizedStringKey, @ViewBuilder content: () -> Content) { fatalError() }
+}
+#endif

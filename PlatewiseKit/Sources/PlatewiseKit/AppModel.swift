@@ -117,7 +117,7 @@ public final class AppModel {
     @discardableResult public func deleteRoutine(_ id: String) -> Routine? {
         guard let i = routines.firstIndex(where: { $0.id == id }) else { return nil }
         let r = routines.remove(at: i); writeRoutines()
-        if profile?.activeRoutineId == id { updateProfile { $0.activeRoutineId = nil } }
+        if profile?.activeRoutineId == id { updateProfile { $0.activeRoutineId = routines.first?.id } }
         return r
     }
     @discardableResult public func duplicateRoutine(_ id: String) -> Routine? {

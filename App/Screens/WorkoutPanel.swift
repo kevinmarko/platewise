@@ -58,11 +58,12 @@ struct WorkoutRestRow: View {
                 .fixedSize()
                 .padding(.horizontal, 12)
                 .frame(minWidth: 48, minHeight: 44)
+                // Color.primary, not .primary: the latter would follow the white text of "Rest over".
+                .foregroundStyle(Color.primary)
                 .background(Color(.tertiarySystemFill), in: RoundedRectangle(cornerRadius: 10))
                 .contentShape(Rectangle())
         }
         .buttonStyle(.borderless)
-        .foregroundStyle(.primary)
         .background(Color(.systemBackground), in: RoundedRectangle(cornerRadius: 10))
         .accessibilityLabel(name)
     }
