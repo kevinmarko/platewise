@@ -210,8 +210,10 @@ public final class AppModel {
                 carried[s.exercises[e].sets[k].id] = s.exercises[e].sets[k].weightKg; s.exercises[e].sets[k].weightKg = weightKg
             }
         }
+        // Always later than the set before, even if the clock was set back, because the order decides what comes next.
+        let latest = s.exercises.flatMap(\.sets).compactMap(\.completedAt).max() ?? 0
         s.exercises[e].sets[i].weightKg = weightKg; s.exercises[e].sets[i].reps = reps; s.exercises[e].sets[i].rir = rir
-        s.exercises[e].sets[i].done = true; s.exercises[e].sets[i].completedAt = nowMs()
+        s.exercises[e].sets[i].done = true; s.exercises[e].sets[i].completedAt = max(nowMs(), latest + 1)
         let secs = WorkoutLogic.restAfter(s, s.exercises[e], s.exercises[e].sets[i])
         active = s; setRest(secs > 0 ? RestState(endsAt: nowMs() + Double(secs) * 1000, total: secs) : nil); writeActive()
         return LoggedSet(exerciseEntryId: entryId, setId: setId, rest: secs, was: was, carried: carried)
