@@ -17,3 +17,11 @@ Native SwiftUI (iOS 17+, watchOS 10+, Swift 5 language mode), personal use, no a
 - Accessibility: Dynamic Type up to accessibility sizes (ViewThatFits or vertical layouts), VoiceOver labels that read as sentences, 44 pt targets, status never by colour alone, Reduce Motion respected.
 - Dark mode everywhere.
 - Report in under 200 words: what works, what you are unsure will compile or behave on a real device, what you want changed elsewhere.
+
+## Round 2 (five people at once)
+- `AppModel.swift`, `PhoneServices.swift`, `WatchLink`, `Watch/**`: owned by the live-link agent only. Everyone else adds to the package through new files (extensions, new types) with their own tests in new test files.
+- `project.yml`, `stubs/**`, `App/PlatewiseApp.swift`: shared. Make the smallest edit, re-read right before editing, never reformat. Regenerate the project with `USER=dev LOGNAME=dev /home/claude/swift/xg/.build/release/xcodegen generate` only at the very end of your work if you added files (it is safe to repeat).
+- Package build and tests: `cd PlatewiseKit && swift build|test --scratch-path /tmp/kit-<yourname>` (own scratch folder; put /home/claude/swift/usr/bin on PATH). Someone else's half-written file may break your build for a minute: wait and retry, don't fix their file. The machine has 2 cores: use `--filter` for your own tests.
+- Existing saved data and web backups must keep loading: new stored fields are optional.
+- Nothing may need a paid Apple account, a server or a third-party package.
+- Every new API must exist in the minimum OS or sit behind `if #available`. No Xcode has compiled this yet, so plain and well-documented beats clever.
