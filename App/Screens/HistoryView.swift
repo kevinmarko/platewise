@@ -47,7 +47,7 @@ struct HistoryView: View {
                 }
             }
         }
-        .listStyle(.plain)
+        .listStyle(.insetGrouped)
         .confirmationDialog("Which workout?", isPresented: $choosing, titleVisibility: .visible) {
             ForEach(choices) { row in
                 Button("\(row.name), \(row.startedAt.date.formatted(date: .omitted, time: .shortened))") {

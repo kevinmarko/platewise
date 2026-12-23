@@ -20,7 +20,7 @@ struct ProgressScreen: View {
                 }
                 ProgressBodySection()
             }
-            .listStyle(.plain)
+            .listStyle(.insetGrouped)
             .scrollDismissesKeyboard(.interactively)
             .navigationTitle("Progress")
             .navigationDestination(for: HistoryRoute.self) { route in SessionDetailView(id: route.id) }

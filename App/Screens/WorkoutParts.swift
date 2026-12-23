@@ -88,7 +88,7 @@ struct WorkoutPainNote: View {
 
     private var text: String {
         let first = flagged ? "Pain flagged. Stop this exercise if it hurts; don’t train through it. " : "You flagged pain on this exercise before. "
-        let second = before ? "Swap to another exercise and see a doctor or physiotherapist." : "If it is sharp or keeps coming back, see a doctor or physiotherapist."
+        let second = before ? "Swap to another exercise and see a doctor or physical therapist." : "If it is sharp or keeps coming back, see a doctor or physical therapist."
         return first + second
     }
     var body: some View {

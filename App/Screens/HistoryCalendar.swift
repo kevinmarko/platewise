@@ -69,11 +69,10 @@ struct HistoryCalendar: View {
     }
 
     private struct Week: Identifiable { let id: Int; let cells: [Cell] }
-    /// Always six rows, so the calendar keeps its height when the month changes.
     private var weeks: [Week] {
         var all = cells
-        while all.count < 42 { all.append(Cell(id: all.count, date: nil, number: 0)) }
-        return (0..<6).map { w in Week(id: w, cells: Array(all[(w * 7)..<(w * 7 + 7)])) }
+        while all.count % 7 != 0 { all.append(Cell(id: all.count, date: nil, number: 0)) }
+        return (0..<(all.count / 7)).map { w in Week(id: w, cells: Array(all[(w * 7)..<(w * 7 + 7)])) }
     }
     private var cells: [Cell] {
         let lead = (calendar.component(.weekday, from: month) + 5) % 7

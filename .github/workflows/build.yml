@@ -89,6 +89,27 @@ jobs:
             -retry-tests-on-failure -test-iterations 2 \
             CODE_SIGNING_ALLOWED=NO 2>&1 | tee "$RUNNER_TEMP/out/ui-tests.log" | { grep -E "Test Case|Test case|error:|\*\* " || true; }
 
+      - name: Watch pictures
+        if: always()
+        continue-on-error: true
+        timeout-minutes: 12
+        run: |
+          app=$(find "$RUNNER_TEMP/derived/Build/Products" -path '*-watchsimulator/*' -name 'PlatewiseWatch.app' | head -1)
+          test -n "$app"
+          id=$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' "$app/Info.plist")
+          udid=$(xcrun simctl list devices available --json | python3 -c 'import json,sys
+          found=[(d["name"],d["udid"]) for r,l in json.load(sys.stdin)["devices"].items() if "watchOS" in r for d in l]
+          print(sorted(found, key=lambda x: ("Series" not in x[0], x[0]))[0][1])')
+          mkdir -p "$RUNNER_TEMP/out/watch"
+          xcrun simctl bootstatus "$udid" -b
+          xcrun simctl install "$udid" "$app"
+          for mode in demo demo-workout fresh; do
+            xcrun simctl terminate "$udid" "$id" || true
+            xcrun simctl launch "$udid" "$id" "-$mode"
+            sleep 12
+            xcrun simctl io "$udid" screenshot "$RUNNER_TEMP/out/watch/$mode.png"
+          done
+
       - name: Collect screenshots and errors
         if: always()
         run: |
@@ -132,6 +153,7 @@ jobs:
             ${{ runner.temp }}/out/errors.txt
             ${{ runner.temp }}/out/xcode.txt
             ${{ runner.temp }}/out/screenshots
+            ${{ runner.temp }}/out/watch
           if-no-files-found: warn
           retention-days: 14
 

@@ -4,24 +4,55 @@ import XCTest
 final class ScreenshotTests: ScreenTestCase {
     private static let largeText = ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXL"]
 
-    override func tearDown() {
-        MainActor.assumeIsolated { XCUIDevice.shared.appearance = .light }
-        super.tearDown()
-    }
-
     @MainActor func testLight() {
-        XCUIDevice.shared.appearance = .light
         walk("light", [])
     }
 
     @MainActor func testDark() {
-        XCUIDevice.shared.appearance = .dark
-        walk("dark", [])
+        walk("dark", ["-dark"])
     }
 
     @MainActor func testLargeText() {
-        XCUIDevice.shared.appearance = .light
         walk("large-text", Self.largeText)
+    }
+
+    @MainActor func testMoreScreensLight() { more("light", []) }
+    @MainActor func testMoreScreensDark() { more("dark", ["-dark"]) }
+
+    /// Screens behind menus and links.
+    @MainActor private func more(_ style: String, _ extra: [String]) {
+        launch(["-demo"] + extra)
+        openTab("Routines")
+        tap(button("New routine"))
+        tap(button("Type or paste a routine"))
+        let box = app.textViews.firstMatch
+        expect(box, "the text box")
+        box.tap()
+        box.typeText("Push day\nBench press 4x6-8 rest 3 min\nDB shoulder press 3x10\nLateral raise 3x15\nFlurble 3x10")
+        Thread.sleep(forTimeInterval: 1.5)
+        attach("\(style)-20-paste-routine")
+        app.swipeUp()
+        attach("\(style)-21-paste-preview")
+        app.terminate()
+
+        launch(["-demo"] + extra)
+        openTab("Routines")
+        tap(button("Exercise library"))
+        attach("\(style)-22-library")
+        tap(button(startingWith: "Barbell back squat"))
+        attach("\(style)-23-exercise")
+        app.swipeUp()
+        attach("\(style)-24-exercise-more")
+
+        openTab("Progress")
+        for n in 25...27 {
+            for _ in 0..<3 { app.swipeUp() }
+            attach("\(style)-\(n)-progress")
+        }
+        openTab("Today")
+        tap(button("Settings"))
+        tap(button(startingWith: "Weight suggestions"))
+        attach("\(style)-28-suggestions")
     }
 
     @MainActor private func walk(_ style: String, _ extra: [String]) {

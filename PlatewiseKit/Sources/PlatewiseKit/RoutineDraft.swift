@@ -2,7 +2,7 @@ import Foundation
 
 /// The rules around "Describe it". The on-device model only writes text; everything it writes is read and limited here.
 public enum RoutineDraft {
-    public static let refusal = "This can't help with pain, injury, medical conditions or rehab. Please see a doctor or physiotherapist."
+    public static let refusal = "This can't help with pain, injury, medical conditions or rehab. Please see a doctor or physical therapist."
 
     /// Word beginnings that point to a health question.
     private static let medical = ["pain", "hurt", "injur", "rehab", "physio", "surger", "surgic", "operation", "sciatic", "hernia", "herniat", "fractur", "torn", "tendin", "tendon", "arthrit", "scolios",

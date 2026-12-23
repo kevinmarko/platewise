@@ -51,7 +51,7 @@ struct SessionDetailView: View {
             if editing { editNotes(session) } else { readNotes(session) }
             actions(session)
         }
-        .listStyle(.plain)
+        .listStyle(.insetGrouped)
         .scrollDismissesKeyboard(.interactively)
         .navigationTitle(session.name)
         .navigationBarTitleDisplayMode(.inline)
@@ -126,7 +126,7 @@ struct SessionDetailView: View {
             Section {
                 ForEach(notes, id: \.self) { note in HistoryReviewRow(note: note, unit: model.unit) }
                 if warn {
-                    Label("You flagged pain in this workout. If it persists or comes back, see a doctor or physiotherapist before loading that movement again.", systemImage: "exclamationmark.triangle")
+                    Label("You flagged pain in this workout. If it persists or comes back, see a doctor or physical therapist before loading that movement again.", systemImage: "exclamationmark.triangle")
                 }
             } header: {
                 title("Notes from this workout")

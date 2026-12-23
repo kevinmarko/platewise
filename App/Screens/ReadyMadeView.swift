@@ -118,7 +118,7 @@ struct ReadyMadeView: View {
     private var areasStep: some View {
         VStack(alignment: .leading, spacing: 16) {
             title("Anywhere to go easy on?")
-            Text("Exercises that load these areas heavily are left out. If something hurts, see a doctor or physiotherapist.")
+            Text("Exercises that load these areas heavily are left out. If something hurts, see a doctor or physical therapist.")
             ChipColumns(items: Limitation.allCases) { (area: Limitation) in
                 ChoiceChip(title: area.label, isOn: profile.limitations.contains(area)) { flip(area) }
             }

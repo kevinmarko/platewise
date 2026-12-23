@@ -43,8 +43,23 @@ final class WatchServices {
     /// Data from the iPhone that is not in use yet.
     @ObservationIgnored private let inbox = URL.applicationSupportDirectory.appending(path: "from-iphone.bin")
 
+    /// In Debug builds `-demo` starts with made-up data and `-demo-workout` in the middle of a workout, for pictures.
+    private static func makeModel() -> AppModel {
+        #if DEBUG
+        let arguments = ProcessInfo.processInfo.arguments
+        if arguments.contains("-demo") || arguments.contains("-demo-workout") {
+            let root = FileManager.default.temporaryDirectory.appendingPathComponent("PlatewiseDemo-" + uid())
+            let model = AppModel(storage: Storage(root: root), source: "watch")
+            DemoData.seed(model)
+            if arguments.contains("-demo-workout"), let routine = model.todayRoutine, let day = routine.days.first { _ = try? model.startWorkout(routineId: routine.id, dayId: day.id) }
+            return model
+        }
+        #endif
+        return AppModel(source: "watch")
+    }
+
     private init() {
-        let model = AppModel(source: "watch")
+        let model = Self.makeModel()
         self.model = model
         partner = LiveLink(model: model, me: .watch)
         joined = UserDefaults.standard.string(forKey: "joined")

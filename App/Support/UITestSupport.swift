@@ -1,9 +1,17 @@
 import Foundation
 import PlatewiseKit
+import SwiftUI
 
 /// The app's model. In Debug builds the screen tests can ask for throwaway storage with launch arguments:
 /// `-uitest` empty, `-demo` filled with made-up history, `-uitest-keep` whatever the last test launch left.
 enum LaunchModel {
+    /// `-dark` forces dark mode: the simulator's own switch does not reach the app under test.
+    static var scheme: ColorScheme? {
+        #if DEBUG
+        if ProcessInfo.processInfo.arguments.contains("-dark") { return .dark }
+        #endif
+        return nil
+    }
     @MainActor static func make() -> AppModel {
         #if DEBUG
         let arguments = ProcessInfo.processInfo.arguments

@@ -94,8 +94,8 @@ private struct SettingsTraining: View {
         } footer: {
             Text("The exercise picker shows what you can do with these.")
         }
-        Section("Colour") {
-            Picker("App colour", selection: accent) {
+        Section("Color") {
+            Picker("App color", selection: accent) {
                 Text("Red").tag(Accent.red)
                 Text("Blue").tag(Accent.blue)
                 Text("Green").tag(Accent.green)

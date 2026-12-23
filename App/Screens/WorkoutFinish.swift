@@ -32,7 +32,8 @@ struct WorkoutFinishSheet: View {
                         .buttonStyle(.primary)
                         .accessibilityIdentifier("confirmFinish")
                         .padding(.horizontal, 16)
-                        .padding(.bottom, 8)
+                        .padding(.vertical, 8)
+                        .background(Color(.systemGroupedBackground))
                 }
             }
             .confirmationDialog("Discard workout?", isPresented: $confirm, titleVisibility: .visible) {

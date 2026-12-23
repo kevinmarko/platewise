@@ -30,6 +30,7 @@ struct PlatewiseApp: App {
                 .environment(model)
                 .environment(router)
                 .environment(services)
+                .preferredColorScheme(LaunchModel.scheme)
         }
     }
 }

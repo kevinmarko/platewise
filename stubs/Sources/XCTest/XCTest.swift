@@ -26,6 +26,7 @@ public func XCTAssertTrue(_ expression: @autoclosure () throws -> Bool, _ messag
     public var buttons: XCUIElementQuery { fatalError() }
     public var staticTexts: XCUIElementQuery { fatalError() }
     public var searchFields: XCUIElementQuery { fatalError() }
+    public var textViews: XCUIElementQuery { fatalError() }
     public var segmentedControls: XCUIElementQuery { fatalError() }
     public var tabBars: XCUIElementQuery { fatalError() }
     public var navigationBars: XCUIElementQuery { fatalError() }

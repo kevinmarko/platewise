@@ -57,6 +57,7 @@ struct ProgressVolumeSection: View {
             Spacer()
             arrow("chevron.right", "Next week", -1).disabled(back == 0)
         }
+        .alignmentGuide(.listRowSeparatorLeading) { _ in 0 }
     }
     private func arrow(_ icon: String, _ label: String, _ step: Int) -> some View {
         Button { back = max(0, back + step) } label: {
@@ -88,6 +89,7 @@ struct ProgressMuscleRow: View {
             Text("\(numText(volume.sets)) sets, target \(numText(low)) to \(numText(high))").font(.footnote).foregroundStyle(.secondary)
         }
         .padding(.vertical, 2)
+        .alignmentGuide(.listRowSeparatorLeading) { _ in 0 }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(volume.muscle.label)
         .accessibilityValue("\(word). \(numText(volume.sets)) sets, target \(numText(low)) to \(numText(high)).")
