@@ -83,6 +83,8 @@ private struct SetEntry: View {
     // The crown turns a plain counter; each notch moves the chosen value one step. Binding the value itself would round it as soon as it gets focus.
     @State private var crown = 0.0
     @State private var notch = 0
+    /// The content switches when the wrist drops, which runs onAppear again; dialled-in values must stay.
+    @State private var loaded = false
     @FocusState private var crownHere: Bool
 
     var body: some View {
@@ -91,6 +93,8 @@ private struct SetEntry: View {
             if dimmed { DimmedSet(entry: entry, set: draft) } else if typeSize.isAccessibilitySize { ScrollView { main } } else { main }
         }
             .onAppear {
+                guard !loaded else { return }
+                loaded = true
                 weight = fromKg(set.weightKg, model.unit)
                 reps = set.reps
             }

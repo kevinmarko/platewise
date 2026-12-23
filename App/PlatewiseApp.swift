@@ -38,9 +38,17 @@ struct RootView: View {
         Group { if model.profile == nil { OnboardingView() } else { MainTabs() } }
             .environment(\.plateAccent, accent)
             .tint(Theme.plate(accent))
-            .alert("Not saved", isPresented: Binding(get: { model.saveError != nil }, set: { if !$0 { model.saveError = nil } })) {
-                Button("OK") { model.saveError = nil }
-            } message: { Text(model.saveError ?? "") }
+            .modifier(SaveErrorAlert())
+    }
+}
+
+/// Also used by the workout screen: an alert behind a full-screen cover would never show.
+struct SaveErrorAlert: ViewModifier {
+    @Environment(AppModel.self) private var model
+    func body(content: Content) -> some View {
+        content.alert("Not saved", isPresented: Binding(get: { model.saveError != nil }, set: { if !$0 { model.saveError = nil } })) {
+            Button("OK") { model.saveError = nil }
+        } message: { Text(model.saveError ?? "") }
     }
 }
 

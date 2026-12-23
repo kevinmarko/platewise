@@ -6,12 +6,13 @@ Make routines, log sets, see the bar loaded for you. Native SwiftUI. No account,
 
 1. Open `Platewise.xcodeproj` in Xcode 16 or later.
 2. Xcode > Settings > Accounts: add your Apple Account if it is not there.
-3. Click the blue Platewise project, then for each of the three targets (Platewise, PlatewiseWidgets, PlatewiseWatch): Signing & Capabilities > Team > your name (Personal Team).
+3. Xcode > Settings > Components: install iOS and watchOS if either shows a Get button. The build needs both, even without a Watch.
+4. Click the blue Platewise project, then for each of the three targets (Platewise, PlatewiseWidgets, PlatewiseWatch): Signing & Capabilities > Team > your name (Personal Team).
    If Xcode says the bundle identifier is taken, change `BUNDLE_PREFIX` in `Config.xcconfig` to something of your own.
-4. Connect the iPhone by cable, unlock it and tap Trust. On the iPhone: Settings > Privacy & Security > Developer Mode > on, then restart it.
-5. Choose the Platewise scheme and your iPhone at the top, then press Run.
-6. The first time, on the iPhone: Settings > General > VPN & Device Management > your Apple Account > Trust.
-7. Watch: turn on Developer Mode there too (Settings > Privacy & Security). The Watch app installs with the iPhone app; if not, open the Watch app on the iPhone, find Platewise and tap Install.
+5. Connect the iPhone by cable, unlock it and tap Trust. On the iPhone: Settings > Privacy & Security > Developer Mode > on, then restart it.
+6. Choose the Platewise scheme and your iPhone at the top, then press Run.
+7. The first time, on the iPhone: Settings > General > VPN & Device Management > your Apple Account > Trust.
+8. Watch: turn on Developer Mode there too (Settings > Privacy & Security), and keep it unlocked and near the iPhone. Check it appears under your iPhone in Xcode > Window > Devices and Simulators. The Watch app installs with the iPhone app; if not, open the Watch app on the iPhone, find Platewise and tap Install.
 
 With a free account the app stops opening after 7 days. Press Run again to renew it. Do not delete the app: your workouts stay on the phone. Make a backup now and then in Settings.
 

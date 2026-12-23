@@ -16,7 +16,8 @@ struct RoutinesView: View {
 
     var body: some View {
         NavigationStack(path: $path) {
-            content
+            // The container stays put while the empty state turns into the list, so a push made at that moment is not lost.
+            ZStack { content }
                 .navigationTitle("Routines")
                 .toolbar {
                     ToolbarItem(placement: .primaryAction) {
@@ -135,7 +136,7 @@ struct RoutinesView: View {
     private func use(_ routine: Routine) {
         model.addRoutine(routine, show: true)
         showReadyMade = false
-        path = [.editor(routine.id, adding: false)]
+        path = [.editor(routine.id, adding: true)]
     }
     private func delete(_ routine: Routine) {
         let wasOnToday = routine.id == model.profile?.activeRoutineId

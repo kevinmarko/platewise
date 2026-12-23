@@ -184,7 +184,7 @@
 		F88173DEF7E2C6124E66CC70 /* Theme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Theme.swift; sourceTree = "<group>"; };
 		F95173517B5120399C991326 /* RestIntents.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RestIntents.swift; sourceTree = "<group>"; };
 		FA2925A832DFC2450D683658 /* WorkoutView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkoutView.swift; sourceTree = "<group>"; };
-		"TEMP_0DD958E1-2157-4F53-8BA8-9EAFE09B7E51" /* Config.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Config.xcconfig; sourceTree = "<group>"; };
+		CEDADEF699C7671C688779AE /* Config.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Config.xcconfig; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -352,10 +352,10 @@
 			path = App;
 			sourceTree = "<group>";
 		};
-		"TEMP_9DED6C35-14E8-4CA7-9250-574E3D66AA9A" /* ios */ = {
+		1FE91F0FB9F51BF8F3FDCAA7 /* ios */ = {
 			isa = PBXGroup;
 			children = (
-				"TEMP_0DD958E1-2157-4F53-8BA8-9EAFE09B7E51" /* Config.xcconfig */,
+				CEDADEF699C7671C688779AE /* Config.xcconfig */,
 			);
 			path = ios;
 			sourceTree = "<group>";
@@ -637,7 +637,7 @@
 		};
 		7D6A3056CD2CE9A444617543 /* Debug */ = {
 			isa = XCBuildConfiguration;
-			baseConfigurationReference = "TEMP_0DD958E1-2157-4F53-8BA8-9EAFE09B7E51" /* Config.xcconfig */;
+			baseConfigurationReference = CEDADEF699C7671C688779AE /* Config.xcconfig */;
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
 				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = NO;
@@ -721,7 +721,7 @@
 		};
 		DF33457439028C0E9C871323 /* Release */ = {
 			isa = XCBuildConfiguration;
-			baseConfigurationReference = "TEMP_0DD958E1-2157-4F53-8BA8-9EAFE09B7E51" /* Config.xcconfig */;
+			baseConfigurationReference = CEDADEF699C7671C688779AE /* Config.xcconfig */;
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
 				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = NO;

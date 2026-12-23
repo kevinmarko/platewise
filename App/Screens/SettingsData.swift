@@ -21,6 +21,7 @@ struct SettingsData: View {
     var body: some View {
         Section {
             Button("Back up to a file") { export(backup: true) }
+                .fileExporter(isPresented: $exporting, document: file, contentType: isBackup ? UTType.json : UTType.commaSeparatedText, defaultFilename: filename, onCompletion: finished)
             SettingsRestore()
             Button("Export sets as CSV") { export(backup: false) }
         } header: {
@@ -28,7 +29,6 @@ struct SettingsData: View {
         } footer: {
             Text("\(lastBackup) A backup holds everything and can be restored on any device.")
         }
-        .fileExporter(isPresented: $exporting, document: file, contentType: isBackup ? UTType.json : UTType.commaSeparatedText, defaultFilename: filename, onCompletion: finished)
     }
 
     private var lastBackup: String {
@@ -144,7 +144,7 @@ struct SettingsDelete: View {
                     }
                 }
         } footer: {
-            Text("Removes your profile, routines, workouts and custom exercises from this device.")
+            Text("Removes your profile, routines, workouts and custom exercises from this device. To clear an Apple Watch too, delete Platewise there.")
         }
     }
 

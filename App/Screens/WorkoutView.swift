@@ -16,6 +16,7 @@ struct WorkoutView: View {
             .sheet(isPresented: $showFinish) {
                 WorkoutFinishSheet(onFinish: finish, onDiscard: discard)
             }
+            .modifier(SaveErrorAlert())
             .modifier(RestAlert(enabled: finished == nil))
             .onAppear { keepAwake() }
             .onDisappear { UIApplication.shared.isIdleTimerDisabled = false }
