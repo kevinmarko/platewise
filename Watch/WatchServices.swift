@@ -1,0 +1,171 @@
+import Foundation
+import Observation
+import PlatewiseKit
+
+/// Ties the model to Health, the haptics and the iPhone, and holds what the workout screens share.
+@MainActor @Observable
+final class WatchServices {
+    static let shared = WatchServices()
+    enum UndoStep { case logged(LoggedSet), skipped(entry: String, set: SetLog, index: Int) }
+
+    @ObservationIgnored let model: AppModel
+    private(set) var heartRate: Int?
+    private(set) var resting = false
+    /// Health is not recording this workout any more.
+    private(set) var healthLost = false
+    private(set) var undoStep: UndoStep?
+    /// The exercise the lifter chose; nil follows the workout's order.
+    var shownEntry: String?
+    /// The workout just finished.
+    var summary: Session?
+    var problem: String?
+    /// Workouts the iPhone has not confirmed. Includes the one in progress, so a crash right after finishing cannot lose it.
+    private(set) var unsent: Set<String>
+
+    @ObservationIgnored private let live = LiveWorkout()
+    @ObservationIgnored private let buzzer = RestBuzzer()
+    @ObservationIgnored private let link = PhoneLink()
+    @ObservationIgnored private var started = false
+    @ObservationIgnored private let defaults = UserDefaults.standard
+    /// Data from the iPhone that is not in use yet.
+    @ObservationIgnored private let inbox = URL.applicationSupportDirectory.appending(path: "from-iphone.bin")
+
+    private init() {
+        let model = AppModel(source: "watch")
+        self.model = model
+        let known = Set(model.sessions.map(\.id) + [model.active?.id].compactMap { $0 })
+        unsent = Set(UserDefaults.standard.stringArray(forKey: "unsent") ?? []).intersection(known)
+    }
+
+    // MARK: Life cycle
+    func start() {
+        guard !started else { return }
+        started = true
+        model.onWorkoutChange = { [weak self] _, _ in self?.changed() }
+        live.onHeartRate = { [weak self] in self?.heartRate = $0 }
+        live.onPulse = { [weak self] in self?.buzzer.check() }
+        live.onRunning = { [weak self] _ in self?.scheduleNote() }
+        live.onLost = { [weak self] in self?.healthLost = true; self?.heartRate = nil; self?.scheduleNote() }
+        buzzer.onChange = { [weak self] in self?.resting = $0 }
+        link.onActivated = { [weak self] in self?.connected() }
+        link.onPayload = { [weak self] in self?.arrived($0) }
+        link.onReceived = { [weak self] in self?.confirmed($0) }
+        useInbox()
+        link.start()
+        changed()
+    }
+    /// On screen again: catch up on anything missed, and make sure a workout has its Health session.
+    func becameActive() {
+        buzzer.check()
+        if model.active != nil { recover() }
+        sendUnsent()
+    }
+    func recover() {
+        let id = model.active?.id
+        live.recover(activeId: id, endOf: { [model] in model.session($0)?.endedAt?.date }, stillWanted: { [model] in id != nil && model.active?.id == id })
+    }
+    /// Gives the system time to hand over what the iPhone sent, then lets the app sleep again.
+    func finishDelivery() async {
+        start()
+        for _ in 0..<40 {
+            try? await Task.sleep(for: .milliseconds(250))
+            if link.idle || Task.isCancelled { break }
+        }
+        try? await Task.sleep(for: .milliseconds(250))
+    }
+    private func changed() {
+        if let id = model.active?.id, !unsent.contains(id) { unsent.insert(id); storeUnsent() }
+        buzzer.set(model.rest)
+        scheduleNote()
+        if model.saveError != nil { model.saveError = nil; problem = "That change could not be saved. Your Apple Watch may be out of space." }
+    }
+    private func scheduleNote() {
+        guard let s = model.active, let entry = WorkoutLogic.nextUp(s), let set = WorkoutLogic.currentSet(entry) else { buzzer.scheduleNote(needed: false, body: ""); return }
+        buzzer.scheduleNote(needed: !live.running && !live.busy, body: "\(model.name(entry.exerciseId)), \(setText(set, model.exercise(entry.exerciseId), model.unit))")
+    }
+
+    // MARK: Workout
+    func start(routine: String, day: String) {
+        do { _ = try model.startWorkout(routineId: routine, dayId: day); began() }
+        catch WorkoutError.screeningRefer { problem = "Your health answers say to check with a clinician before using ready-made routines. You can change them in Settings on your iPhone." }
+        catch { problem = "This workout is no longer in your routines." }
+    }
+    func startEmpty() { model.startEmpty(); began() }
+    private func began() {
+        summary = nil; undoStep = nil; shownEntry = nil; heartRate = nil; healthLost = false
+        guard let id = model.active?.id else { return }
+        live.begin(id) { [model] in model.active?.id == id }
+    }
+    /// The exercise on screen.
+    var entry: SessionExercise? {
+        guard let s = model.active else { return nil }
+        return s.exercises.first { $0.id == shownEntry } ?? WorkoutLogic.nextUp(s) ?? s.exercises.last
+    }
+    func log(_ entry: SessionExercise, _ set: SetLog, weightKg: Double, reps: Int) {
+        guard let step = model.logSet(entry.id, set.id, weightKg: weightKg, reps: reps) else { return }
+        undoStep = .logged(step)
+        shownEntry = nil
+    }
+    func undo() {
+        switch undoStep {
+        case .logged(let step): model.undo(step); shownEntry = step.exerciseEntryId
+        case .skipped(let entry, let set, let index): model.restoreSet(entry, set, at: index); shownEntry = entry
+        case nil: break
+        }
+        undoStep = nil
+    }
+    func skipSet() {
+        guard let e = entry, let set = WorkoutLogic.currentSet(e), let gone = model.removeSet(e.id, set.id) else { return }
+        undoStep = .skipped(entry: e.id, set: gone.set, index: gone.index)
+    }
+    func addSet() { if let e = entry { model.addSet(e.id); shownEntry = e.id } }
+    func add(_ ex: Exercise) { shownEntry = model.addToWorkout([ex]).first }
+    func move(_ by: Int) {
+        guard let list = model.active?.exercises, let i = list.firstIndex(where: { $0.id == entry?.id }), list.indices.contains(i + by) else { return }
+        shownEntry = list[i + by].id
+    }
+    func finish() {
+        guard let s = model.finishWorkout() else { return }
+        live.finish(at: s.endedAt?.date ?? Date())
+        summary = s
+        undoStep = nil; shownEntry = nil
+        link.send(s)
+        useInbox()
+    }
+    func discard() {
+        let id = model.active?.id
+        live.discard()
+        model.discardWorkout()
+        if let id { unsent.remove(id); storeUnsent() }
+        undoStep = nil; shownEntry = nil
+        useInbox()
+    }
+
+    // MARK: iPhone
+    func askForData() { link.askForData() }
+    private func connected() {
+        if model.profile == nil { link.askForData() }
+        sendUnsent()
+    }
+    private func sendUnsent() { for s in model.sessions where unsent.contains(s.id) { link.send(s) } }
+    private func confirmed(_ id: String) { if unsent.remove(id) != nil { storeUnsent() } }
+    private func storeUnsent() { defaults.set(Array(unsent), forKey: "unsent") }
+    private func arrived(_ data: Data) {
+        try? data.write(to: inbox, options: .atomic)
+        useInbox()
+    }
+    /// Takes over the iPhone's data, but never during a workout: weights and units would change under the lifter's hands. It then waits for the end.
+    private func useInbox() {
+        guard model.active == nil, let data = try? Data(contentsOf: inbox) else { return }
+        if let p = WatchWire.unpack(WatchPayload.self, data) {
+            // A file can arrive after newer data. A big step back means the iPhone's clock was changed.
+            let last = defaults.double(forKey: "appliedAt")
+            if p.sentAt > last || last - p.sentAt > dayMs || model.profile == nil {
+                model.apply(p, unsent: unsent)
+                defaults.set(p.sentAt, forKey: "appliedAt")
+                link.confirm(p.sentAt)
+            }
+        }
+        try? FileManager.default.removeItem(at: inbox)
+    }
+}

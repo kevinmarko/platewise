@@ -1,0 +1,410 @@
+import SwiftUI
+import PlatewiseKit
+
+/// Numbers typed for a set that is not logged yet.
+struct WorkoutDraft {
+    var weightKg: Double?
+    var reps: Int?
+    /// nil = untouched, .some(nil) = cleared.
+    var rir: Int??
+}
+
+/// UI state that should outlast minimising the workout. Never saved.
+@MainActor @Observable
+final class WorkoutMemory {
+    static let shared = WorkoutMemory()
+    /// Only what the lifter picked by hand. Everything else comes from the data.
+    var exerciseId: String?
+    var setId: String?
+    var drafts: [String: WorkoutDraft] = [:]
+    var askedForAlerts: Bool = false
+    private var workoutId: String?
+
+    func open(_ id: String) {
+        guard workoutId != id else { return }
+        workoutId = id; exerciseId = nil; setId = nil; drafts = [:]
+    }
+    func select(_ exercise: String?, set: String? = nil) { exerciseId = exercise; setId = set }
+}
+
+/// What the screen is showing, worked out from the data and the selection.
+struct WorkoutCurrent {
+    var entry: SessionExercise
+    /// nil when every set of this exercise is logged.
+    var set: SetLog?
+    var exercise: Exercise?
+    var weightKg: Double
+    var reps: Int
+    var rir: Int?
+    var timed: Bool { exercise?.measure == .seconds }
+}
+
+/// "115 lb × 6", "8 reps" or "30 s".
+func workoutSetText(_ kg: Double, _ reps: Int, _ exercise: Exercise?, _ unit: WeightUnit) -> String {
+    let timed = exercise?.measure == .seconds
+    let amount = timed ? "\(reps) s" : "\(reps)"
+    if exercise?.loading == .bodyweight && kg == 0 { return timed ? amount : "\(amount) reps" }
+    return "\(weightText(kg, unit)) × \(amount)"
+}
+
+enum WorkoutSheet: Identifiable {
+    case list, plates, swap, pickSwap, pickAdd, note, cues
+    var id: Self { self }
+}
+
+/// The undo offered for a few seconds after a change.
+struct WorkoutToast: Identifiable {
+    let id = UUID()
+    var text: String
+    var undo: () -> Void
+}
+
+struct WorkoutLogger: View {
+    let session: Session
+    let onMinimise: () -> Void
+    let onFinish: () -> Void
+
+    @Environment(AppModel.self) private var model
+    @Environment(PhoneServices.self) private var services
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.verticalSizeClass) private var heightClass
+    @State private var sheet: WorkoutSheet?
+    @State private var toast: WorkoutToast?
+    @State private var confirmRemove: Bool = false
+    @State private var lastTap: Date = .distantPast
+    @State private var logged: Int = 0
+    /// Changing this rebuilds the number fields, which closes the keyboard.
+    @State private var keyboardRound: Int = 0
+
+    private var memory: WorkoutMemory { WorkoutMemory.shared }
+    /// Large text or a short screen: the inputs scroll with the list and only the main button stays pinned.
+    private var roomy: Bool { !typeSize.isAccessibilitySize && heightClass != .compact }
+
+    private var current: WorkoutCurrent? {
+        let list = session.exercises
+        guard let entry = list.first(where: { $0.id == memory.exerciseId }) ?? WorkoutLogic.nextUp(session) ?? list.last else { return nil }
+        let set: SetLog? = entry.sets.first { $0.id == memory.setId } ?? WorkoutLogic.currentSet(entry)
+        let shown: SetLog? = set ?? entry.sets.last
+        let draft: WorkoutDraft = set.flatMap { memory.drafts[$0.id] } ?? WorkoutDraft()
+        var rir: Int? = set?.rir
+        if let typed = draft.rir { rir = typed }
+        return WorkoutCurrent(entry: entry, set: set, exercise: model.exercise(entry.exerciseId),
+                              weightKg: draft.weightKg ?? shown?.weightKg ?? 0, reps: draft.reps ?? set?.reps ?? 0, rir: rir)
+    }
+
+    var body: some View {
+        NavigationStack {
+            screen
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar { bar }
+        }
+        .onAppear { memory.open(session.id) }
+        .sheet(item: $sheet) { which in sheetView(which) }
+        .confirmationDialog("Remove exercise?", isPresented: $confirmRemove, titleVisibility: .visible) {
+            Button("Remove exercise", role: .destructive) { if let c = current { remove(c.entry) } }
+        } message: {
+            Text("This also deletes the sets you logged for it.")
+        }
+        .sensoryFeedback(.success, trigger: logged)
+    }
+
+    @ToolbarContentBuilder private var bar: some ToolbarContent {
+        ToolbarItem(placement: .topBarLeading) {
+            Button(action: onMinimise) { Image(systemName: "chevron.down") }
+                .accessibilityLabel("Minimise workout")
+        }
+        ToolbarItem(placement: .principal) { elapsed }
+        ToolbarItem(placement: .topBarTrailing) {
+            Button("Finish", action: onFinish).fontWeight(.semibold)
+        }
+        ToolbarItemGroup(placement: .keyboard) {
+            Spacer()
+            Button("Done") { keyboardRound += 1 }
+        }
+    }
+    private var elapsed: some View {
+        VStack(spacing: 0) {
+            Text(session.startedAt.date, style: .timer)
+                .font(.headline)
+                .monospacedDigit()
+                .multilineTextAlignment(.center)
+                .frame(width: 100)
+            if session.isDeload == true { Text("Deload").font(.caption).foregroundStyle(.secondary) }
+        }
+        .accessibilityElement(children: .combine)
+    }
+
+    @ViewBuilder private var screen: some View {
+        if let c = current {
+            exerciseList(c)
+                .safeAreaInset(edge: .bottom, spacing: 0) { panel(c) }
+        } else {
+            VStack(spacing: 16) {
+                Text("No exercises yet").font(.plate(.title2))
+                Text("Add your first one to start logging.").foregroundStyle(.secondary)
+                Button("Add exercise") { sheet = .pickAdd }.buttonStyle(.primary)
+            }
+            .multilineTextAlignment(.center)
+            .padding(24)
+        }
+    }
+
+    private func exerciseList(_ c: WorkoutCurrent) -> some View {
+        ScrollViewReader { proxy in
+            List {
+                WorkoutBand(current: c, number: number(c.entry), count: session.exercises.count,
+                            onLoad: { sheet = .plates }, onList: { sheet = .list }) { menu(c) }
+                    .listRowInsets(EdgeInsets())
+                    .listRowSeparator(.hidden)
+                if !roomy {
+                    WorkoutRestRow().listRowSeparator(.hidden)
+                    if c.set != nil { inputs(c).listRowSeparator(.hidden) }
+                }
+                notes(c)
+                ForEach(c.entry.sets) { s in row(c, s) }
+            }
+            .listStyle(.plain)
+            .scrollDismissesKeyboard(.interactively)
+            .onChange(of: c.set?.id) { _, id in
+                if roomy, let id { proxy.scrollTo(id) }
+            }
+        }
+    }
+
+    private func number(_ entry: SessionExercise) -> Int { (session.exercises.firstIndex { $0.id == entry.id } ?? 0) + 1 }
+
+    // MARK: Notes above the sets
+
+    @ViewBuilder private func notes(_ c: WorkoutCurrent) -> some View {
+        let flagged: Bool = c.entry.sets.contains { $0.pain == true }
+        let before: Bool = model.sessions.contains { s in
+            s.exercises.contains { e in e.exerciseId == c.entry.exerciseId && e.sets.contains { $0.pain == true } }
+        }
+        if flagged || before {
+            WorkoutPainNote(flagged: flagged, before: before) {
+                memory.select(c.entry.id, set: memory.setId); sheet = .swap
+            }
+        }
+        if let reason = c.entry.prescription?.reason, !reason.isEmpty {
+            Text("\(Text("Why this weight.").bold()) \(HistoryText.inUnit(reason, model.unit))").font(.subheadline)
+        }
+        if let note = c.entry.note, !note.isEmpty {
+            Text("\(Text("Note.").bold()) \(note)").font(.subheadline)
+        }
+    }
+
+    // MARK: Set rows
+
+    private func row(_ c: WorkoutCurrent, _ s: SetLog) -> some View {
+        let on: Bool = s.id == c.set?.id
+        let draft: WorkoutDraft? = memory.drafts[s.id]
+        return WorkoutSetRow(entry: c.entry, set: s, exercise: c.exercise, unit: model.unit,
+                             kg: draft?.weightKg ?? s.weightKg, reps: draft?.reps ?? s.reps,
+                             previous: model.previousSet(c.entry, s), selected: on) {
+            keyboardRound += 1
+            memory.select(c.entry.id, set: s.id)
+        }
+        .id(s.id)
+        .listRowBackground(on ? Color(.secondarySystemFill) : Color(.systemBackground))
+        .swipeActions(edge: .trailing) {
+            Button(role: .destructive) { removeSet(c.entry, s) } label: { Label("Delete", systemImage: "trash") }
+        }
+        .contextMenu { setMenu(c.entry, s) }
+    }
+
+    @ViewBuilder private func setMenu(_ entry: SessionExercise, _ s: SetLog) -> some View {
+        Picker("Type of set", selection: Binding<SetType>(get: { s.type }, set: { type in model.updateSet(entry.id, s.id) { $0.type = type } })) {
+            Text("Warm-up").tag(SetType.warmup)
+            Text("Working").tag(SetType.working)
+            Text("Drop").tag(SetType.drop)
+            Text("Failure").tag(SetType.failure)
+        }
+        .pickerStyle(.menu)
+        Button {
+            model.updateSet(entry.id, s.id) { $0.pain = $0.pain == true ? nil : true }
+        } label: {
+            Label(s.pain == true ? "Remove pain flag" : "Flag pain", systemImage: "exclamationmark.triangle")
+        }
+        Button(role: .destructive) { removeSet(entry, s) } label: { Label("Delete set", systemImage: "trash") }
+    }
+
+    private func removeSet(_ entry: SessionExercise, _ s: SetLog) {
+        memory.select(entry.id)
+        guard let gone = model.removeSet(entry.id, s.id) else { return }
+        toast = WorkoutToast(text: "Set removed") { model.restoreSet(entry.id, gone.set, at: gone.index) }
+    }
+
+    // MARK: Exercise menu
+
+    private func menu(_ c: WorkoutCurrent) -> some View {
+        let id: String = c.entry.id
+        let flagged: Bool = c.entry.sets.contains { $0.pain == true }
+        return Menu {
+            Button { memory.select(id); sheet = .swap } label: { Label("Swap exercise", systemImage: "arrow.left.arrow.right") }
+            Button { model.addSet(id); memory.select(id) } label: { Label("Add set", systemImage: "plus") }
+            Button { model.addWarmup(id); memory.select(id) } label: { Label("Add warm-up set", systemImage: "plus") }
+            Button { memory.select(id); sheet = .note } label: { Label(c.entry.note == nil ? "Add note" : "Edit note", systemImage: "note.text") }
+            if c.exercise != nil {
+                Button { memory.select(id); sheet = .cues } label: { Label("Form cues", systemImage: "info.circle") }
+            }
+            Button { togglePain(c.entry) } label: { Label(flagged ? "Remove pain flag" : "Flag pain", systemImage: "exclamationmark.triangle") }
+            Button(role: .destructive) {
+                memory.select(id)
+                if c.entry.sets.contains(where: \.done) { confirmRemove = true } else { remove(c.entry) }
+            } label: { Label("Remove exercise", systemImage: "trash") }
+        } label: {
+            Image(systemName: "ellipsis")
+                .font(.title2.weight(.bold))
+                .frame(width: 44, height: 44)
+                .contentShape(Rectangle())
+        }
+        .accessibilityLabel("Exercise options")
+    }
+
+    /// Clears every flag on the exercise, or flags the last logged set.
+    private func togglePain(_ entry: SessionExercise) {
+        memory.select(entry.id, set: memory.setId)
+        let flagged = entry.sets.filter { $0.pain == true }
+        if !flagged.isEmpty {
+            for s in flagged { model.updateSet(entry.id, s.id) { $0.pain = nil } }
+        } else if let target = entry.sets.last(where: \.done) ?? WorkoutLogic.currentSet(entry) {
+            model.updateSet(entry.id, target.id) { $0.pain = true }
+        }
+    }
+
+    private func remove(_ entry: SessionExercise) {
+        memory.select(nil)
+        toast = nil
+        model.removeFromWorkout(entry.id)
+    }
+
+    // MARK: Bottom panel
+
+    private func panel(_ c: WorkoutCurrent) -> some View {
+        VStack(spacing: 10) {
+            if let toast {
+                WorkoutUndoBar(toast: toast) { self.toast = nil }
+            }
+            if roomy {
+                WorkoutRestRow()
+                if c.set != nil { inputs(c) }
+            }
+            actions(c)
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 10)
+        .background(Color(.systemBackground))
+        .overlay(alignment: .top) { Divider() }
+    }
+
+    private func inputs(_ c: WorkoutCurrent) -> some View {
+        let setId: String = c.set?.id ?? ""
+        return WorkoutInputs(current: c, unit: model.unit,
+                             weight: { kg in edit(setId) { $0.weightKg = kg } },
+                             reps: { n in edit(setId) { $0.reps = n } },
+                             rir: { v in edit(setId) { $0.rir = .some(v) } })
+            .id("\(setId) \(keyboardRound)")
+    }
+
+    private func edit(_ setId: String, _ change: (inout WorkoutDraft) -> Void) {
+        var draft = memory.drafts[setId] ?? WorkoutDraft()
+        change(&draft)
+        memory.drafts[setId] = draft
+    }
+
+    @ViewBuilder private func actions(_ c: WorkoutCurrent) -> some View {
+        if let set = c.set {
+            if set.done {
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 10) { editButtons(c, set) }
+                    VStack(spacing: 10) { editButtons(c, set) }
+                }
+            } else {
+                Button { log(c, set) } label: { Label("Log set", systemImage: "checkmark") }
+                    .buttonStyle(.primary)
+                    .disabled(c.reps <= 0)
+            }
+        } else {
+            if let next = WorkoutLogic.nextUp(session) {
+                Button("Next: \(model.name(next.exerciseId))") { memory.select(nil) }.buttonStyle(.primary)
+            } else {
+                Button("Finish workout", action: onFinish).buttonStyle(.primary)
+            }
+            Button("Add set") { model.addSet(c.entry.id); memory.select(c.entry.id) }.buttonStyle(.secondary)
+        }
+    }
+
+    @ViewBuilder private func editButtons(_ c: WorkoutCurrent, _ set: SetLog) -> some View {
+        Button("Mark not done") {
+            model.updateSet(c.entry.id, set.id) { $0.done = false; $0.completedAt = nil }
+            memory.select(c.entry.id, set: set.id)
+        }
+        .buttonStyle(.secondary)
+        Button("Save changes") { save(c, set) }.buttonStyle(.primary)
+    }
+
+    private func save(_ c: WorkoutCurrent, _ set: SetLog) {
+        let kg: Double = c.weightKg, reps: Int = c.reps, rir: Int? = c.rir
+        model.updateSet(c.entry.id, set.id) { $0.weightKg = kg; $0.reps = reps; $0.rir = rir }
+        memory.drafts[set.id] = nil
+        memory.select(c.entry.id)
+        keyboardRound += 1
+        logged += 1
+    }
+
+    private func log(_ c: WorkoutCurrent, _ set: SetLog) {
+        // A double tap must not log two sets.
+        guard Date().timeIntervalSince(lastTap) > 0.5 else { return }
+        lastTap = Date()
+        let entryId: String = c.entry.id
+        let typed = WorkoutDraft(weightKg: c.weightKg, reps: c.reps, rir: .some(c.rir))
+        guard let done = model.logSet(entryId, set.id, weightKg: c.weightKg, reps: c.reps, rir: set.type == .warmup ? nil : c.rir) else { return }
+        memory.drafts[set.id] = nil
+        memory.select(nil)
+        keyboardRound += 1
+        logged += 1
+        toast = WorkoutToast(text: "Logged \(workoutSetText(c.weightKg, c.reps, c.exercise, model.unit))") {
+            model.undo(done)
+            memory.select(done.exerciseEntryId, set: done.setId)
+            // What was typed stays on screen, so logging again carries the weight forward again.
+            memory.drafts[done.setId] = typed
+        }
+        if done.rest > 0 && !memory.askedForAlerts {
+            memory.askedForAlerts = true
+            Task { await services.askForAlerts() }
+        }
+    }
+
+    // MARK: Sheets
+
+    @ViewBuilder private func sheetView(_ which: WorkoutSheet) -> some View {
+        if which == .list {
+            WorkoutExerciseList(currentId: current?.entry.id,
+                                onSelect: { id in memory.select(id); sheet = nil },
+                                onAdd: add)
+        } else if which == .pickAdd {
+            ExercisePicker(title: "Add exercises", multi: true) { list in add(list) }
+        } else if let c = current {
+            if which == .plates {
+                WorkoutPlatesSheet(exercise: c.exercise, weightKg: c.weightKg)
+            } else if which == .swap {
+                WorkoutSwapSheet(entry: c.entry, onSwap: { ex in swap(c.entry.id, ex) })
+            } else if which == .note {
+                WorkoutNoteSheet(entryId: c.entry.id, name: model.name(c.entry.exerciseId), note: c.entry.note ?? "")
+            } else if which == .cues {
+                WorkoutCuesSheet(exerciseId: c.entry.exerciseId)
+            }
+        }
+    }
+
+    private func add(_ list: [Exercise]) {
+        let ids = model.addToWorkout(list)
+        if let first = ids.first { memory.select(first) }
+        sheet = nil
+    }
+    private func swap(_ entryId: String, _ ex: Exercise) {
+        toast = nil
+        memory.select(model.swapExercise(entryId, for: ex))
+        sheet = nil
+    }
+}

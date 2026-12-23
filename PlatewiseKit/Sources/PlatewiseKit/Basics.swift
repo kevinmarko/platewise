@@ -29,6 +29,7 @@ public func toKg(_ v: Double, _ unit: WeightUnit) -> Double { unit == .kg ? v : 
 public func fromKg(_ kg: Double, _ unit: WeightUnit) -> Double { jsRound((unit == .kg ? kg : kg / kgPerLb) * 20) / 20 }
 /// Up to two decimals, no trailing zeros.
 public func numText(_ v: Double) -> String {
+    guard v.isFinite, abs(v) < 1e12 else { return "0" }
     let r = jsRound(v * 100) / 100
     if r == r.rounded() { return String(Int(r)) }
     return String(format: "%.2f", r).replacingOccurrences(of: "0+$", with: "", options: .regularExpression)

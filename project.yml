@@ -82,6 +82,8 @@ targets:
         WKApplication: true
         WKCompanionAppBundleIdentifier: $(BUNDLE_PREFIX).platewise
         WKBackgroundModes: [workout-processing]
+        # Apple asks for the audio mode as well when a workout app plays haptics with the wrist down.
+        UIBackgroundModes: [audio]
         NSHealthUpdateUsageDescription: Platewise saves your finished workouts to Apple Health.
         NSHealthShareUsageDescription: Platewise shows your heart rate during workouts.
 schemes:

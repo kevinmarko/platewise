@@ -1,0 +1,254 @@
+import SwiftUI
+import Charts
+import PlatewiseKit
+
+/// Exercise page: cues, bests, trend, swaps. Push it inside a NavigationStack.
+struct ExerciseDetailView: View {
+    let id: String
+
+    init(id: String) { self.id = id }
+
+    @Environment(AppModel.self) private var model
+    @Environment(\.dismiss) private var dismiss
+    @State private var editing = false
+    @State private var asking = false
+
+    var body: some View {
+        Group {
+            if let exercise = model.exercise(id) {
+                page(exercise)
+            } else {
+                ContentUnavailableView("Exercise not found", systemImage: "dumbbell")
+            }
+        }
+        .navigationBarTitleDisplayMode(.inline)
+    }
+
+    private func page(_ exercise: Exercise) -> some View {
+        let history = self.history
+        return List {
+            Section {
+                Text(exercise.name).font(.plate(.title2)).accessibilityAddTraits(.isHeader)
+            }
+            facts(exercise)
+            if !exercise.cues.isEmpty {
+                Section("Cues") {
+                    ForEach(Array(exercise.cues.enumerated()), id: \.offset) { item in Text(item.element) }
+                }
+            }
+            bests(exercise)
+            ExerciseTrend(exercise: exercise, history: history)
+            if !history.isEmpty {
+                Section("Last workouts") {
+                    ForEach(history.prefix(5)) { item in
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(dayText(item.at)).font(.headline)
+                            Text(item.sets.map { setText($0, exercise) }.joined(separator: "; "))
+                                .font(.subheadline)
+                                .foregroundStyle(.secondary)
+                        }
+                        .accessibilityElement(children: .combine)
+                    }
+                }
+            }
+            similar(exercise)
+            if exercise.custom == true { own(exercise) }
+        }
+        .toolbar {
+            if exercise.custom == true {
+                ToolbarItem(placement: .primaryAction) { Button("Edit") { editing = true } }
+            }
+        }
+        .sheet(isPresented: $editing) {
+            NavigationStack {
+                CustomExerciseForm(editing: exercise) { _ in editing = false }
+                    .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { editing = false } } }
+            }
+        }
+    }
+
+    private func facts(_ exercise: Exercise) -> some View {
+        Section {
+            fact("Main muscles", exercise.primary.map(\.label).joined(separator: ", "))
+            if !exercise.secondary.isEmpty { fact("Also works", exercise.secondary.map(\.label).joined(separator: ", ")) }
+            fact("Equipment", exercise.equipment.isEmpty ? "No equipment" : exercise.equipment.map(\.label).joined(separator: ", "))
+            fact("Movement", exercise.pattern.label)
+            fact("Weight entry", loadingText(exercise.loading))
+        }
+    }
+    private func fact(_ label: String, _ value: String) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(label).font(.subheadline).foregroundStyle(.secondary)
+            Text(value)
+        }
+        .accessibilityElement(children: .combine)
+    }
+
+    // MARK: Numbers
+
+    /// Workouts with at least one hard set of this exercise, newest first.
+    private var history: [ExerciseHistory] {
+        model.sessions.compactMap { s -> ExerciseHistory? in
+            let sets = s.exercises.filter { $0.exerciseId == id }.flatMap { $0.sets.filter { Coach.isHardSet($0) } }
+            return sets.isEmpty ? nil : ExerciseHistory(id: s.id, at: s.startedAt, sets: sets)
+        }
+    }
+
+    private func bests(_ exercise: Exercise) -> some View {
+        let records = Coach.currentBests(model.sessions, library: model.library).filter { $0.exerciseId == id }
+        return Section("Your best") {
+            if records.isEmpty {
+                Text("Log a set and your best numbers show up here.").foregroundStyle(.secondary)
+            }
+            ForEach(records, id: \.self) { record in
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(title(record.kind, exercise)).font(.subheadline)
+                    Text(value(record, exercise)).font(.plate(.title2)).monospacedDigit()
+                    Text(source(record, exercise)).font(.footnote).foregroundStyle(.secondary)
+                }
+                .accessibilityElement(children: .combine)
+            }
+        }
+    }
+
+    private func title(_ kind: PersonalRecord.Kind, _ exercise: Exercise) -> String {
+        switch kind {
+        case .e1rm: "Estimated 1-rep max"
+        case .weight: exercise.loading == .bodyweight ? "Most added weight" : "Heaviest weight"
+        case .reps: exercise.measure == .seconds ? "Longest set" : "Most reps"
+        }
+    }
+    private func value(_ record: PersonalRecord, _ exercise: Exercise) -> String {
+        record.kind == .reps ? amountText(Int(record.value), exercise) : weightText(record.value, model.unit)
+    }
+    private func source(_ record: PersonalRecord, _ exercise: Exercise) -> String {
+        let when = dayText(record.at)
+        switch record.kind {
+        case .e1rm: return "From \(weightText(record.weightKg, model.unit)) for \(amountText(record.reps, exercise)), \(when)"
+        case .weight: return "\(amountText(record.reps, exercise)), \(when)"
+        case .reps: return record.weightKg > 0 ? "At \(weightText(record.weightKg, model.unit)), \(when)" : when
+        }
+    }
+
+    private func setText(_ set: SetLog, _ exercise: Exercise) -> String {
+        if set.weightKg == 0 { return amountText(set.reps, exercise) }
+        let extra = exercise.loading == .perHand ? " each hand" : exercise.loading == .bodyweight ? " added" : ""
+        return "\(weightText(set.weightKg, model.unit))\(extra) for \(amountText(set.reps, exercise))"
+    }
+
+    // MARK: Similar and custom
+
+    @ViewBuilder private func similar(_ exercise: Exercise) -> some View {
+        if let profile = model.profile {
+            let options = Coach.substitutes(for: exercise, library: model.library, profile: profile)
+            if !options.isEmpty {
+                Section("Similar exercises") {
+                    ForEach(options, id: \.exercise.id) { option in
+                        NavigationLink {
+                            ExerciseDetailView(id: option.exercise.id)
+                        } label: {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(option.exercise.name)
+                                Text(option.why).font(.subheadline).foregroundStyle(.secondary)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private func own(_ exercise: Exercise) -> some View {
+        Section("Your exercise") {
+            if model.isUsed(id) {
+                Text("You can\u{2019}t delete this one because it is in your routines or your workout log. Deleting it would leave gaps there.")
+                    .foregroundStyle(.secondary)
+            } else {
+                Button("Delete exercise", role: .destructive) { asking = true }
+                    .confirmationDialog("Delete \(exercise.name)?", isPresented: $asking, titleVisibility: .visible) {
+                        Button("Delete exercise", role: .destructive) {
+                            if model.deleteCustomExercise(id) { dismiss() }
+                        }
+                    }
+            }
+        }
+    }
+
+    private func loadingText(_ loading: Loading) -> String {
+        switch loading {
+        case .barbell: "Barbell with plates"
+        case .perHand: "Weight in each hand"
+        case .stack: "Machine or cable stack"
+        case .bodyweight: "Bodyweight, plus any added weight"
+        case .single: "One weight"
+        }
+    }
+}
+
+private struct ExerciseHistory: Identifiable {
+    let id: String
+    let at: Millis
+    let sets: [SetLog]
+}
+
+private func amountText(_ n: Int, _ exercise: Exercise) -> String {
+    exercise.measure == .seconds ? plural(n, "second") : plural(n, "rep")
+}
+private func dayText(_ at: Millis) -> String { at.date.formatted(date: .abbreviated, time: .omitted) }
+
+private struct ExerciseTrendPoint: Identifiable {
+    let id: String
+    let date: Date
+    let value: Double
+}
+
+/// Estimated 1RM where it means something; otherwise the best set (most reps or longest).
+private struct ExerciseTrend: View {
+    let exercise: Exercise
+    let history: [ExerciseHistory]
+    @Environment(AppModel.self) private var model
+    @Environment(\.plateAccent) private var accent
+
+    private var estimated: [ExerciseTrendPoint] {
+        guard exercise.measure == .reps, exercise.loading != .bodyweight else { return [] }
+        return points { set in
+            guard set.weightKg > 0, let kg = Coach.e1rm(weightKg: set.weightKg, reps: set.reps) else { return nil }
+            return fromKg(kg, model.unit)
+        }
+    }
+    private func points(_ pick: (SetLog) -> Double?) -> [ExerciseTrendPoint] {
+        history.reversed().compactMap { item -> ExerciseTrendPoint? in
+            guard let best = item.sets.compactMap(pick).filter({ $0 > 0 }).max() else { return nil }
+            return ExerciseTrendPoint(id: item.id, date: item.at.date, value: best)
+        }
+    }
+
+    var body: some View {
+        let est = estimated
+        let data = est.isEmpty ? points { Double($0.reps) } : est
+        let what = !est.isEmpty ? "Estimated 1-rep max" : exercise.measure == .seconds ? "Longest set" : "Most reps in a set"
+        let unitName = !est.isEmpty ? model.unit.rawValue : exercise.measure == .seconds ? "seconds" : "reps"
+        if let first = data.first, let last = data.last {
+            Section("Over time") {
+                Text(sentence(what, unitName, first, last, count: data.count)).font(.subheadline)
+                if data.count > 1 {
+                    Chart(data) { point in
+                        LineMark(x: .value("Date", point.date), y: .value(what, point.value))
+                            .foregroundStyle(Theme.plate(accent))
+                        PointMark(x: .value("Date", point.date), y: .value(what, point.value))
+                            .foregroundStyle(Theme.plate(accent))
+                    }
+                    .chartYScale(domain: .automatic(includesZero: false))
+                    .frame(height: 180)
+                    .accessibilityLabel("\(what) by workout, in \(unitName)")
+                }
+            }
+        }
+    }
+
+    private func sentence(_ what: String, _ unitName: String, _ first: ExerciseTrendPoint, _ last: ExerciseTrendPoint, count: Int) -> String {
+        let from = "\(numText(first.value)) \(unitName) on \(dayText(first.date.ms))"
+        if count == 1 { return "\(what): \(from). A line appears after your next workout." }
+        return "\(what) went from \(from) to \(numText(last.value)) \(unitName) on \(dayText(last.date.ms))."
+    }
+}

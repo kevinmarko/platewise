@@ -1,0 +1,60 @@
+import Foundation
+import HealthKit
+import PlatewiseKit
+
+/// Writes finished iPhone workouts to Apple Health. Asks only for permission to write workouts and records no calories, because none were measured.
+/// Editing or deleting a workout in Platewise later does not change the copy in Health.
+@MainActor
+final class HealthSaver {
+    private let store = HKHealthStore()
+    private let defaults = UserDefaults.standard
+    /// Finished but not in Health yet.
+    private var waiting: [String] { get { defaults.stringArray(forKey: "health.waiting") ?? [] } set { defaults.set(newValue, forKey: "health.waiting") } }
+    private var saved: [String] { get { defaults.stringArray(forKey: "health.saved") ?? [] } set { defaults.set(newValue, forKey: "health.saved") } }
+
+    func state(on: Bool) -> PhoneServices.HealthState {
+        guard HKHealthStore.isHealthDataAvailable() else { return .unavailable }
+        guard on else { return .off }
+        switch store.authorizationStatus(for: HKObjectType.workoutType()) {
+        case .sharingAuthorized: return .on
+        case .sharingDenied: return .denied
+        // Switched on by a backup from another iPhone; this one has not been asked yet.
+        default: return .off
+        }
+    }
+    /// False when the question could not be asked. The answer itself is in state(on:).
+    func ask() async -> Bool {
+        guard HKHealthStore.isHealthDataAvailable() else { return false }
+        let share: Set<HKSampleType> = [HKObjectType.workoutType()]
+        do { try await store.requestAuthorization(toShare: share, read: []); return true } catch { return false }
+    }
+    /// The Watch saves its own workouts.
+    func finished(_ s: Session) {
+        guard s.source == nil, !saved.contains(s.id), !waiting.contains(s.id) else { return }
+        waiting.append(s.id)
+    }
+    func forgetWaiting() { waiting = [] }
+
+    /// Saves what is waiting. A workout is marked as saved before the attempt and unmarked if that fails,
+    /// so a crash in between can lose a Health entry but never write two.
+    func saveWaiting(_ find: (String) -> Session?) async {
+        for id in waiting {
+            waiting.removeAll { $0 == id }
+            guard !saved.contains(id), let s = find(id), let ended = s.endedAt else { continue }
+            saved.append(id)
+            do { try await save(s, ended: ended) } catch { saved.removeAll { $0 == id }; waiting.append(id) }
+        }
+    }
+    private func save(_ s: Session, ended: Millis) async throws {
+        let configuration = HKWorkoutConfiguration()
+        configuration.activityType = .traditionalStrengthTraining
+        configuration.locationType = .indoor
+        let builder = HKWorkoutBuilder(healthStore: store, configuration: configuration, device: .local())
+        let start = s.startedAt.date
+        try await builder.beginCollection(at: start)
+        try await builder.addMetadata([HKMetadataKeyExternalUUID: s.id, HKMetadataKeyWorkoutBrandName: "Platewise"])
+        try await builder.endCollection(at: max(ended.date, start.addingTimeInterval(1)))
+        // Returns nil without an error when it was saved while the iPhone is locked.
+        _ = try await builder.finishWorkout()
+    }
+}

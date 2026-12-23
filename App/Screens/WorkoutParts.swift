@@ -1,0 +1,180 @@
+import SwiftUI
+import PlatewiseKit
+
+/// The coloured band: which exercise, which set, and what to load.
+struct WorkoutBand<Options: View>: View {
+    let current: WorkoutCurrent
+    let number: Int
+    let count: Int
+    let onLoad: () -> Void
+    let onList: () -> Void
+    @ViewBuilder var options: Options
+
+    @Environment(AppModel.self) private var model
+    @Environment(\.plateAccent) private var accent
+
+    var body: some View {
+        Band {
+            HStack(alignment: .top, spacing: 8) {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(model.name(current.entry.exerciseId))
+                        .font(.plate(.title2))
+                        .accessibilityAddTraits(.isHeader)
+                    Text(position).font(.headline)
+                }
+                Spacer(minLength: 0)
+                options
+            }
+            load
+            Button(action: onList) {
+                Label("Exercise \(number) of \(count)", systemImage: "list.bullet")
+                    .font(.headline)
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 8)
+                    .frame(minHeight: 44)
+                    .foregroundStyle(accent == .yellow ? Color.white : Color.black)
+                    .background(Theme.onAccent(accent), in: RoundedRectangle(cornerRadius: 12))
+            }
+            .buttonStyle(.plain)
+            .accessibilityHint("Shows all exercises")
+        }
+        // Without this a tap anywhere in the list row would press every button in it.
+        .buttonStyle(.borderless)
+    }
+
+    private var position: String {
+        current.set.map { WorkoutLogic.position(current.entry, $0) } ?? "All sets logged"
+    }
+    private var bar: Double {
+        guard let ex = current.exercise, let profile = model.profile else { return 0 }
+        return Coach.barFor(ex, profile)
+    }
+    private var weight: String {
+        if current.exercise?.loading == .bodyweight {
+            return current.weightKg == 0 ? "Bodyweight" : "+\(weightText(current.weightKg, model.unit))"
+        }
+        return weightText(current.weightKg, model.unit)
+    }
+
+    private var load: some View {
+        Button(action: onLoad) {
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 16) { loadContent }
+                VStack(alignment: .leading, spacing: 8) { loadContent }
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityElement(children: .ignore)
+        .accessibilityAddTraits(.isButton)
+        .accessibilityLabel("\(weight). Show loading")
+    }
+    @ViewBuilder private var loadContent: some View {
+        Text(weight).font(.plate(.largeTitle)).monospacedDigit().fixedSize()
+        if bar > 0, let profile = model.profile {
+            BarbellView(weightKg: current.weightKg, barKg: profile.barKg, unit: model.unit, smallestPlateKg: profile.smallestPlateKg, height: 72)
+                .frame(minWidth: 150)
+        }
+        if current.exercise?.loading == .perHand { Text("in each hand").font(.headline) }
+    }
+}
+
+struct WorkoutPainNote: View {
+    let flagged: Bool
+    let before: Bool
+    let onSwap: () -> Void
+
+    private var text: String {
+        let first = flagged ? "Pain flagged. Stop this exercise if it hurts; don’t train through it. " : "You flagged pain on this exercise before. "
+        let second = before ? "Swap to another exercise and see a doctor or physiotherapist." : "If it is sharp or keeps coming back, see a doctor or physiotherapist."
+        return first + second
+    }
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Label { Text(text) } icon: { Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange) }
+                .font(.subheadline)
+            Button("Swap exercise", action: onSwap)
+                .font(.headline)
+                .frame(minHeight: 44)
+                .buttonStyle(.borderless)
+        }
+    }
+}
+
+struct WorkoutSetRow: View {
+    let entry: SessionExercise
+    let set: SetLog
+    let exercise: Exercise?
+    let unit: WeightUnit
+    let kg: Double
+    let reps: Int
+    let previous: SetLog?
+    let selected: Bool
+    let onTap: () -> Void
+
+    @Environment(\.plateAccent) private var accent
+
+    private var kind: String {
+        switch set.type {
+        case .warmup: return "Warm-up"
+        case .drop: return "Drop"
+        case .failure: return "Failure"
+        case .working:
+            let same = entry.sets.filter { $0.type != .warmup }
+            return "Set \((same.firstIndex { $0.id == set.id } ?? 0) + 1)"
+        }
+    }
+    private var state: String {
+        if set.done { return selected ? "Editing" : "Done" }
+        return selected ? "Now" : ""
+    }
+    private var spoken: String {
+        let unitWord = exercise?.measure == .seconds ? "seconds" : "reps"
+        var out = "\(WorkoutLogic.position(entry, set)), \(weightText(kg, unit)) for \(reps) \(unitWord), \(set.done ? "logged" : "not logged")"
+        if selected { out += ", selected" }
+        if set.pain == true { out += ", pain flagged" }
+        if let previous { out += ". Last time \(weightText(previous.weightKg, unit)) for \(previous.reps) \(unitWord)" }
+        return out
+    }
+
+    var body: some View {
+        Button(action: onTap) {
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 12) {
+                    kindText.frame(minWidth: 64, alignment: .leading)
+                    values
+                    Spacer(minLength: 8)
+                    status
+                }
+                VStack(alignment: .leading, spacing: 4) {
+                    kindText
+                    values
+                    status
+                }
+            }
+            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityElement(children: .ignore)
+        .accessibilityAddTraits(.isButton)
+        .accessibilityLabel(spoken)
+    }
+    private var kindText: some View { Text(kind).font(.subheadline).foregroundStyle(.secondary) }
+    private var values: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(workoutSetText(kg, reps, exercise, unit)).font(.plate(.headline)).monospacedDigit()
+            if let previous {
+                Text("Last \(workoutSetText(previous.weightKg, previous.reps, exercise, unit))").font(.subheadline).foregroundStyle(.secondary)
+            }
+        }
+    }
+    private var status: some View {
+        HStack(spacing: 4) {
+            if set.pain == true { Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange) }
+            if set.done { Image(systemName: "checkmark") }
+            Text(state)
+        }
+        .font(.subheadline.weight(.semibold))
+    }
+}
