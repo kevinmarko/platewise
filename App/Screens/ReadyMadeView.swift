@@ -119,10 +119,8 @@ struct ReadyMadeView: View {
         VStack(alignment: .leading, spacing: 16) {
             title("Anywhere to go easy on?")
             Text("Exercises that load these areas heavily are left out. If something hurts, see a doctor or physiotherapist.")
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: 140), spacing: 8)], spacing: 8) {
-                ForEach(Limitation.allCases, id: \.self) { (area: Limitation) in
-                    ChoiceChip(title: area.label, isOn: profile.limitations.contains(area)) { flip(area) }
-                }
+            ChipColumns(items: Limitation.allCases) { (area: Limitation) in
+                ChoiceChip(title: area.label, isOn: profile.limitations.contains(area)) { flip(area) }
             }
         }
     }

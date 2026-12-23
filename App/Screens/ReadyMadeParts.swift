@@ -136,10 +136,8 @@ struct EquipmentPicker: View {
     private var chips: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text("Add or remove equipment").font(.subheadline).foregroundStyle(.secondary).padding(.top, 8)
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: 8)], spacing: 8) {
-                ForEach(Equipment.allCases.filter { $0 != .bodyweight }, id: \.self) { (e: Equipment) in
-                    ChoiceChip(title: e.label, isOn: equipment.contains(e)) { flip(e) }
-                }
+            ChipColumns(items: Equipment.allCases.filter { $0 != .bodyweight }) { (e: Equipment) in
+                ChoiceChip(title: e.label, isOn: equipment.contains(e)) { flip(e) }
             }
         }
     }

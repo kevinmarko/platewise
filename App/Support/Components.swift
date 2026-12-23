@@ -10,6 +10,8 @@ struct PrimaryButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(.headline)
+            .multilineTextAlignment(.center)
+            .padding(.horizontal, 12)
             .frame(maxWidth: .infinity, minHeight: 54)
             .foregroundStyle(onBand ? (accent == .yellow ? Color.white : Color.black) : Theme.onAccent(accent))
             .background(onBand ? Theme.onAccent(accent) : Theme.plate(accent), in: RoundedRectangle(cornerRadius: 12))
@@ -21,6 +23,8 @@ struct SecondaryButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(.headline)
+            .multilineTextAlignment(.center)
+            .padding(.horizontal, 12)
             .frame(maxWidth: .infinity, minHeight: 50)
             .foregroundStyle(.primary)
             .background(Color(.secondarySystemFill), in: RoundedRectangle(cornerRadius: 12))
@@ -164,12 +168,33 @@ struct BarbellView: View {
     }
 }
 
+/// Two columns, or one at very large text sizes. Not lazy, because it is also used inside List and Form rows.
+struct ChipColumns<Item: Hashable, Chip: View>: View {
+    let items: [Item]
+    @ViewBuilder let chip: (Item) -> Chip
+    @Environment(\.dynamicTypeSize) private var typeSize
+    private var perRow: Int { typeSize.isAccessibilitySize ? 1 : 2 }
+    private var rows: [[Item]] { stride(from: 0, to: items.count, by: perRow).map { Array(items[$0..<min($0 + perRow, items.count)]) } }
+
+    var body: some View {
+        VStack(spacing: 8) {
+            ForEach(rows, id: \.self) { row in
+                HStack(spacing: 8) {
+                    ForEach(row, id: \.self) { item in chip(item).frame(maxWidth: .infinity) }
+                    if row.count < perRow { Color.clear.frame(maxWidth: .infinity, maxHeight: 1).accessibilityHidden(true) }
+                }
+            }
+        }
+    }
+}
+
 /// "3 sets of 8 at 135 lb", or the rep range when nothing is suggested yet.
 func liftText(_ re: RoutineExercise, _ ex: Exercise?, _ p: Prescription?, _ unit: WeightUnit) -> String {
     let reps = p?.reps ?? []
     let sets = reps.isEmpty ? re.sets : reps.count
     let amount = reps.isEmpty ? (re.repLo == re.repHi ? "\(re.repLo)" : "\(re.repLo) to \(re.repHi)") : (Set(reps).count == 1 ? "\(reps[0])" : reps.map { "\($0)" }.joined(separator: ", "))
-    var out = "\(plural(sets, "set")) of \(amount)\(ex?.measure == .seconds ? " seconds" : "")"
+    let link = Set(reps).count > 1 ? ":" : " of"
+    var out = "\(plural(sets, "set"))\(link) \(amount)\(ex?.measure == .seconds ? " seconds" : "")"
     if ex?.loading == .bodyweight { if let kg = p?.weightKg, kg > 0 { out += " with \(weightText(kg, unit)) added" } }
     else if let kg = p?.weightKg { out += " at \(weightText(kg, unit))\(ex?.loading == .perHand ? " in each hand" : "")" }
     return out

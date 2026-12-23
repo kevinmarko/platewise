@@ -43,7 +43,7 @@ struct HistoryView: View {
                         NavigationLink(value: HistoryRoute(id: row.id)) { HistoryRow(row: row) }
                     }
                 } header: {
-                    Text(HistoryText.month(group.id)).font(.plate(.headline)).foregroundStyle(.primary)
+                    Text(HistoryText.month(group.id)).font(.plate(.headline)).foregroundStyle(Color.primary)
                 }
             }
         }

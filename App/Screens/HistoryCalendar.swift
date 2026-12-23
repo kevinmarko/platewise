@@ -14,15 +14,21 @@ struct HistoryCalendar: View {
         let number: Int
     }
     private var calendar: Calendar { Calendar.current }
-    private var columns: [GridItem] { Array(repeating: GridItem(.flexible(), spacing: 0), count: 7) }
     private var isCurrentMonth: Bool { calendar.isDate(month, equalTo: Date(), toGranularity: .month) || month > Date() }
 
     var body: some View {
         VStack(spacing: 8) {
             header
-            LazyVGrid(columns: columns, spacing: 2) {
-                ForEach(weekdays) { day in weekday(day) }
-                ForEach(cells) { cell in dayView(cell) }
+            // Plain rows, not LazyVGrid: a lazy grid inside a List row never settles on a height and UIKit stops the app.
+            VStack(spacing: 2) {
+                HStack(spacing: 0) {
+                    ForEach(weekdays) { day in weekday(day).frame(maxWidth: .infinity) }
+                }
+                ForEach(weeks) { week in
+                    HStack(spacing: 0) {
+                        ForEach(week.cells) { cell in dayView(cell).frame(maxWidth: .infinity) }
+                    }
+                }
             }
             // Seven columns cannot grow without limit.
             .dynamicTypeSize(...DynamicTypeSize.accessibility1)
@@ -62,6 +68,13 @@ struct HistoryCalendar: View {
         Text(day.symbol).font(.caption.weight(.semibold)).foregroundStyle(.secondary).accessibilityHidden(true)
     }
 
+    private struct Week: Identifiable { let id: Int; let cells: [Cell] }
+    /// Always six rows, so the calendar keeps its height when the month changes.
+    private var weeks: [Week] {
+        var all = cells
+        while all.count < 42 { all.append(Cell(id: all.count, date: nil, number: 0)) }
+        return (0..<6).map { w in Week(id: w, cells: Array(all[(w * 7)..<(w * 7 + 7)])) }
+    }
     private var cells: [Cell] {
         let lead = (calendar.component(.weekday, from: month) + 5) % 7
         let length = calendar.range(of: .day, in: .month, for: month)?.count ?? 30

@@ -112,12 +112,13 @@ struct RoutinesView: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(routine.name)
                     .font(.plate(.title3))
-                    .foregroundStyle(.primary)
+                    .foregroundStyle(Color.primary) // .primary alone turns grey in a section header
                     .accessibilityAddTraits(.isHeader)
                 if routine.id == model.profile?.activeRoutineId {
                     Label("On Today", systemImage: "checkmark")
+                        .labelStyle(TightLabel())
                         .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Color.secondary)
                 }
             }
             Spacer(minLength: 8)
@@ -320,4 +321,9 @@ private struct StartProblemAlert: ViewModifier {
 }
 extension View {
     func startProblemAlert(_ problem: Binding<StartProblem?>) -> some View { modifier(StartProblemAlert(problem: problem)) }
+}
+
+/// Icon and text close together; the list's own style leaves a wide gap.
+private struct TightLabel: LabelStyle {
+    func makeBody(configuration: Configuration) -> some View { HStack(spacing: 4) { configuration.icon; configuration.title } }
 }
