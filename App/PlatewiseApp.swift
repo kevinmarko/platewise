@@ -1,0 +1,60 @@
+import SwiftUI
+import PlatewiseKit
+
+enum AppTab: Hashable { case today, routines, history, progress }
+/// Where the lifter is. Screens change it to move around.
+@MainActor @Observable final class Router {
+    var tab: AppTab = .today
+    var showWorkout = false
+    /// Opens this routine's editor when the Routines tab appears.
+    var openRoutine: String?
+}
+
+@main
+struct PlatewiseApp: App {
+    @State private var model: AppModel
+    @State private var router = Router()
+    @State private var services: PhoneServices
+
+    init() {
+        let model = AppModel()
+        _model = State(initialValue: model)
+        _services = State(initialValue: PhoneServices(model: model))
+    }
+    var body: some Scene {
+        WindowGroup {
+            RootView()
+                .environment(model)
+                .environment(router)
+                .environment(services)
+        }
+    }
+}
+
+struct RootView: View {
+    @Environment(AppModel.self) private var model
+    var body: some View {
+        let accent = model.profile?.accent ?? .red
+        Group { if model.profile == nil { OnboardingView() } else { MainTabs() } }
+            .environment(\.plateAccent, accent)
+            .tint(Theme.plate(accent))
+            .alert("Not saved", isPresented: Binding(get: { model.saveError != nil }, set: { if !$0 { model.saveError = nil } })) {
+                Button("OK") { model.saveError = nil }
+            } message: { Text(model.saveError ?? "") }
+    }
+}
+
+struct MainTabs: View {
+    @Environment(AppModel.self) private var model
+    @Environment(Router.self) private var router
+    var body: some View {
+        @Bindable var router = router
+        TabView(selection: $router.tab) {
+            TodayView().modifier(WorkoutBar()).tabItem { Label("Today", systemImage: "dumbbell") }.tag(AppTab.today)
+            RoutinesView().modifier(WorkoutBar()).tabItem { Label("Routines", systemImage: "list.bullet.rectangle") }.tag(AppTab.routines)
+            HistoryView().modifier(WorkoutBar()).tabItem { Label("History", systemImage: "calendar") }.tag(AppTab.history)
+            ProgressScreen().modifier(WorkoutBar()).tabItem { Label("Progress", systemImage: "chart.line.uptrend.xyaxis") }.tag(AppTab.progress)
+        }
+        .fullScreenCover(isPresented: $router.showWorkout) { WorkoutView() }
+    }
+}

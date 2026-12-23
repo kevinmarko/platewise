@@ -1,0 +1,78 @@
+import Foundation
+
+public func uid() -> String { UUID().uuidString.lowercased() }
+public func nowMs() -> Millis { (Date().timeIntervalSince1970 * 1000).rounded() }
+public extension Millis { var date: Date { Date(timeIntervalSince1970: self / 1000) } }
+public extension Date { var ms: Millis { (timeIntervalSince1970 * 1000).rounded() } }
+public let dayMs: Millis = 86_400_000
+
+/// Local Monday 00:00 of the week containing t.
+public func weekStart(_ t: Millis, calendar: Calendar = .current) -> Millis {
+    var c = calendar; c.firstWeekday = 2
+    let start = c.startOfDay(for: t.date)
+    let back = (c.component(.weekday, from: start) + 5) % 7
+    return (c.date(byAdding: .day, value: -back, to: start) ?? start).ms
+}
+/// 75 becomes "1:15"; hours appear when needed.
+public func clockText(_ seconds: Double) -> String {
+    let s = max(0, Int(seconds.rounded())); let h = s / 3600, m = (s % 3600) / 60
+    return (h > 0 ? "\(h):" + String(format: "%02d", m) : "\(m)") + ":" + String(format: "%02d", s % 60)
+}
+public func plural(_ n: Int, _ one: String, _ many: String? = nil) -> String { "\(n) \(n == 1 ? one : many ?? one + "s")" }
+
+// MARK: Weights
+public let kgPerLb = 0.45359237
+/// Rounds halves up like JavaScript's Math.round, so results match the web app.
+@inline(__always) func jsRound(_ v: Double) -> Double { (v + 0.5).rounded(.down) }
+public func toKg(_ v: Double, _ unit: WeightUnit) -> Double { unit == .kg ? v : v * kgPerLb }
+/// Display weight, cleaned to the nearest 0.05.
+public func fromKg(_ kg: Double, _ unit: WeightUnit) -> Double { jsRound((unit == .kg ? kg : kg / kgPerLb) * 20) / 20 }
+/// Up to two decimals, no trailing zeros.
+public func numText(_ v: Double) -> String {
+    let r = jsRound(v * 100) / 100
+    if r == r.rounded() { return String(Int(r)) }
+    return String(format: "%.2f", r).replacingOccurrences(of: "0+$", with: "", options: .regularExpression)
+}
+public func weightText(_ kg: Double, _ unit: WeightUnit) -> String { "\(numText(fromKg(kg, unit))) \(unit.rawValue)" }
+public enum SnapMode: Sendable { case nearest, down, up }
+/// Snaps to a multiple of `step` (display units); returns kg.
+public func snapKg(_ kg: Double, _ unit: WeightUnit, step: Double, mode: SnapMode = .nearest) -> Double {
+    let v = (unit == .kg ? kg : kg / kgPerLb) / step
+    let n = switch mode { case .down: (v + 1e-6).rounded(.down); case .up: (v - 1e-6).rounded(.up); case .nearest: jsRound(v) }
+    return toKg(n * step, unit)
+}
+public func plateSizes(_ unit: WeightUnit) -> [Double] { unit == .lb ? [45, 35, 25, 10, 5, 2.5, 1.25] : [25, 20, 15, 10, 5, 2.5, 1.25, 0.5] }
+public func defaultBar(_ unit: WeightUnit) -> Double { unit == .lb ? 45 : 20 }
+/// Plates for one side, heaviest first (display units), and what cannot be loaded in total.
+public func platesPerSide(totalKg: Double, barKg: Double, unit: WeightUnit, smallestKg: Double = 0) -> (plates: [Double], leftover: Double) {
+    var rem = fromKg(max(0, totalKg - barKg), unit) / 2
+    var out: [Double] = []
+    let least = fromKg(smallestKg, unit)
+    for p in plateSizes(unit) where p >= least - 0.01 { while rem >= p - 0.01 { out.append(p); rem -= p } }
+    return (out, jsRound(max(0, rem) * 200) / 100)
+}
+/// Step for the plus and minus buttons, in display units.
+public func weightStep(_ unit: WeightUnit, _ ex: Exercise?) -> Double {
+    if ex?.equipment.contains(.kettlebell) == true { return unit == .lb ? 9 : 4 }
+    if ex?.loading == .perHand { return unit == .lb ? 5 : 2 }
+    return unit == .lb ? 5 : 2.5
+}
+
+// MARK: Labels
+public extension Muscle { var label: String { switch self {
+    case .chest: "Chest"; case .back: "Upper back"; case .lats: "Lats"; case .shoulders: "Shoulders"; case .biceps: "Biceps"; case .triceps: "Triceps"; case .forearms: "Forearms"; case .quads: "Quads"
+    case .hamstrings: "Hamstrings"; case .glutes: "Glutes"; case .calves: "Calves"; case .core: "Core"; case .lowerBack: "Lower back"; case .traps: "Traps"; case .adductors: "Inner thigh" } } }
+public extension Equipment { var label: String { switch self {
+    case .bodyweight: "Bodyweight"; case .barbell: "Barbell and rack"; case .dumbbell: "Dumbbells"; case .machine: "Machines"; case .cable: "Cables"; case .kettlebell: "Kettlebells"; case .band: "Bands"; case .pullupBar: "Pull-up bar"; case .bench: "Bench" } } }
+public extension Pattern { var label: String { switch self {
+    case .squat: "Squat"; case .hinge: "Hinge"; case .lunge: "Lunge"; case .hPush: "Horizontal push"; case .vPush: "Overhead push"; case .hPull: "Row"; case .vPull: "Vertical pull"; case .carry: "Carry"; case .core: "Core"; case .isolation: "Isolation" } } }
+public extension Limitation { var label: String { switch self {
+    case .knee: "Knees"; case .lowerBack: "Lower back"; case .shoulder: "Shoulders"; case .elbow: "Elbows"; case .wrist: "Wrists"; case .hip: "Hips"; case .neck: "Neck"; case .ankle: "Ankles" } } }
+
+public enum Library {
+    /// The built-in exercises.
+    public static let builtIn: [Exercise] = {
+        guard let url = Bundle.module.url(forResource: "exercises", withExtension: "json"), let data = try? Data(contentsOf: url) else { return [] }
+        return (try? JSONDecoder().decode([Exercise].self, from: data)) ?? []
+    }()
+}

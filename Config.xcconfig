@@ -1,0 +1,5 @@
+// The only file to edit before running on your iPhone.
+// Your Team ID: Xcode > Settings > Accounts, or just pick your team once in Signing & Capabilities.
+DEVELOPMENT_TEAM =
+// Must be unique to you. Reverse-domain style, no spaces.
+BUNDLE_PREFIX = com.kevinmarko
