@@ -222,6 +222,8 @@ public struct Profile: Codable, Hashable, Sendable {
     public var createdAt: Millis = nowMs()
     /// iPhone only; missing means off until the lifter turns it on.
     public var saveToHealth: Bool?
+    /// iPhone only: show other apps' workouts from Apple Health in History. Missing means off.
+    public var showHealthWorkouts: Bool?
     /// Open the Watch app when a workout starts on the iPhone. Missing means off.
     public var openWatchApp: Bool?
     /// Calendar weekdays (1 is Sunday) the lifter means to train. See TrainingDays.
