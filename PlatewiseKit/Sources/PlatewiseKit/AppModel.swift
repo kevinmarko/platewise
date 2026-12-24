@@ -34,6 +34,8 @@ public final class AppModel {
     public private(set) var customExercises: [Exercise] = []
     /// Oldest first.
     public private(set) var bodyMetrics: [BodyMetric] = []
+    /// Oldest first. Changed in Measurements.swift.
+    public internal(set) var bodyMeasurements: [BodyMeasurement] = []
     /// Built-in and custom exercises, by name.
     public private(set) var library: [Exercise] = []
     /// Set when something could not be written; show it.
@@ -60,6 +62,7 @@ public final class AppModel {
         routines = (storage.load([Routine].self, from: storage.url("routines")) ?? []).sorted { $0.updatedAt > $1.updatedAt }
         customExercises = storage.load([Exercise].self, from: storage.url("exercises")) ?? []
         bodyMetrics = (storage.load([BodyMetric].self, from: storage.url("body")) ?? []).sorted { $0.at < $1.at }
+        bodyMeasurements = (storage.load([BodyMeasurement].self, from: storage.url("measurements")) ?? []).sorted { $0.at < $1.at }
         let all = storage.loadSessions().sorted { $0.startedAt > $1.startedAt }
         sessions = all.filter { $0.endedAt != nil }
         active = all.first { $0.endedAt == nil }
@@ -325,7 +328,7 @@ public final class AppModel {
     // MARK: Backup
     /// The file opens in the web app too.
     public func exportBackup() throws -> Data {
-        try JSONEncoder().encode(BackupFile(app: "platewise", version: 1, exportedAt: nowMs(), data: .init(profile: profile.map { [$0] } ?? [], routines: routines, sessions: (active.map { [$0] } ?? []) + sessions, customExercises: customExercises, bodyMetrics: bodyMetrics)))
+        try JSONEncoder().encode(BackupFile(app: "platewise", version: 1, exportedAt: nowMs(), data: .init(profile: profile.map { [$0] } ?? [], routines: routines, sessions: (active.map { [$0] } ?? []) + sessions, customExercises: customExercises, bodyMetrics: bodyMetrics, bodyMeasurements: bodyMeasurements.isEmpty ? nil : bodyMeasurements)))
     }
     /// Replaces everything, or throws BackupProblem and changes nothing. Returns a sentence to show.
     @discardableResult public func importBackup(_ data: Data) throws -> String {
@@ -346,6 +349,7 @@ public final class AppModel {
         }
         for s in old where !keep.contains(s.id) { storage.remove(storage.sessionURL(s.id)) }
         profile = p; routines = f.routines.sorted { $0.updatedAt > $1.updatedAt }; customExercises = f.customExercises; bodyMetrics = f.bodyMetrics.sorted { $0.at < $1.at }
+        bodyMeasurements = (f.bodyMeasurements ?? []).sorted { $0.at < $1.at }; writeMeasurements()
         sessions = f.sessions.filter { $0.endedAt != nil }.sorted { $0.startedAt > $1.startedAt }; active = open.first
         active?.source = nil // it goes on here, wherever it was started
         setRest(nil); rebuildLibrary()
@@ -366,7 +370,7 @@ public final class AppModel {
     }
     public func deleteEverything() {
         storage.remove(storage.root); _ = Storage(root: storage.root)
-        profile = nil; routines = []; sessions = []; active = nil; rest = nil; customExercises = []; bodyMetrics = []
+        profile = nil; routines = []; sessions = []; active = nil; rest = nil; customExercises = []; bodyMetrics = []; bodyMeasurements = []
         rebuildLibrary(); onWipe?(); onWorkoutChange?(nil, nil); onDataChange?()
     }
     /// The iPhone was cleared at `at`. Workouts started here after that are not part of what was deleted, so they stay.
