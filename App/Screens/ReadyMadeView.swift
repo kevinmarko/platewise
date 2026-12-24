@@ -20,6 +20,7 @@ struct ReadyMadeView: View {
 
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     @State private var loaded = false
     @State private var profile = Profile()
@@ -207,9 +208,12 @@ struct ReadyMadeView: View {
     }
 
     private var bottomBar: some View {
-        HStack(spacing: 12) {
+        // Two buttons side by side break their words at the accessibility sizes.
+        let stacked = typeSize.isAccessibilitySize
+        let layout = stacked ? AnyLayout(VStackLayout(spacing: 12)) : AnyLayout(HStackLayout(spacing: 12))
+        return layout {
             if index > 0 {
-                Button("Back") { step = steps[index - 1] }.buttonStyle(.secondary).frame(maxWidth: 110)
+                Button("Back") { step = steps[index - 1] }.buttonStyle(.secondary).frame(maxWidth: stacked ? .infinity : 110)
             }
             primaryButton
         }

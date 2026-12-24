@@ -13,6 +13,7 @@ struct WorkoutBand<Options: View>: View {
 
     @Environment(AppModel.self) private var model
     @Environment(\.plateAccent) private var accent
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         Band {
@@ -27,10 +28,7 @@ struct WorkoutBand<Options: View>: View {
                 options
             }
             load
-            ViewThatFits(in: .horizontal) {
-                HStack(spacing: 8) { links }
-                VStack(alignment: .leading, spacing: 8) { links }
-            }
+            linkRow
         }
         // Without this a tap anywhere in the list row would press every button in it.
         .buttonStyle(.borderless)
@@ -38,6 +36,17 @@ struct WorkoutBand<Options: View>: View {
         .tint(Theme.onAccent(accent))
     }
 
+    /// Stacked outright at the accessibility sizes: ViewThatFits kept these side by side there and broke the words.
+    @ViewBuilder private var linkRow: some View {
+        if typeSize.isAccessibilitySize {
+            VStack(alignment: .leading, spacing: 8) { links }
+        } else {
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 8) { links }
+                VStack(alignment: .leading, spacing: 8) { links }
+            }
+        }
+    }
     @ViewBuilder private var links: some View {
         link("Exercise \(number) of \(count)", "list.bullet", "Shows all exercises", onList)
         if current.exercise != nil {

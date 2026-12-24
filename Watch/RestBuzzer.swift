@@ -30,7 +30,10 @@ final class RestBuzzer {
         timer?.invalidate(); timer = nil
         end = nil
         // Long after the fact a tap would only confuse.
-        if nowMs() - e < 5000 { WKInterfaceDevice.current().play(.notification) }
+        if nowMs() - e < 5000 {
+            SpeechReader.shared.makeRoom()
+            WKInterfaceDevice.current().play(.notification)
+        }
         onChange(false)
     }
 
