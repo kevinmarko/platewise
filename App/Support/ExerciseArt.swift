@@ -179,6 +179,9 @@ struct MovementThumbnail: View {
 struct MuscleMapView: View {
     let primary: [Muscle]
     let secondary: [Muscle]
+    /// Words for another meaning of solid and striped.
+    var caption: String?
+    var description: String?
 
     var body: some View {
         VStack(spacing: 8) {
@@ -187,14 +190,14 @@ struct MuscleMapView: View {
                 BodyCanvas(isFront: false, primary: primary, secondary: secondary)
             }
             .frame(height: 220)
-            Text(secondary.isEmpty ? "Front and back. Solid: main muscles." : "Front and back. Solid: main muscles. Striped: also works.")
+            Text(caption ?? (secondary.isEmpty ? "Front and back. Solid: main muscles." : "Front and back. Solid: main muscles. Striped: also works."))
                 .font(.footnote)
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
         }
         .frame(maxWidth: .infinity)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(spoken)
+        .accessibilityLabel(description ?? spoken)
         .accessibilityAddTraits(.isImage)
     }
 

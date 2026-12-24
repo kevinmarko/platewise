@@ -10,6 +10,7 @@ struct ProgressScreen: View {
     var body: some View {
         NavigationStack {
             List {
+                ProgressRecoverySection()
                 if model.sessions.isEmpty {
                     empty
                 } else {
