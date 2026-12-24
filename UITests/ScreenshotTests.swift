@@ -19,26 +19,40 @@ final class ScreenshotTests: ScreenTestCase {
     @MainActor func testMoreScreensLight() { more("light", []) }
     @MainActor func testMoreScreensDark() { more("dark", ["-dark"]) }
 
-    @MainActor func testNewScreensLight() {
-        newScreens("light", [])
-        roundTwo("light", [])
-    }
-    @MainActor func testNewScreensDark() { newScreens("dark", ["-dark"]) }
-    @MainActor func testNewScreensLargeText() {
-        newScreens("large-text", Self.largeText)
-        roundTwo("large-text", Self.largeText)
-    }
+    // Screens added since the redesign, in light and large text. Dark is left out because the runs on
+    // GitHub's Mac are slow and paid for. Each group is its own test so a retry repeats only that group.
+    @MainActor func testNewSettingsLight() { newSettings("light", []) }
+    @MainActor func testNewSettingsLargeText() { newSettings("large-text", Self.largeText) }
+    @MainActor func testNewHistoryLight() { newHistory("light", []) }
+    @MainActor func testNewHistoryLargeText() { newHistory("large-text", Self.largeText) }
+    @MainActor func testNewWorkoutLight() { newWorkout("light", []) }
+    @MainActor func testNewWorkoutLargeText() { newWorkout("large-text", Self.largeText) }
+    @MainActor func testNewProgressLight() { newProgress("light", []) }
+    @MainActor func testNewProgressLargeText() { newProgress("large-text", Self.largeText) }
 
-    /// Recovery, training days, heart rate zones, comparison, sharing, stretches and the finish summary.
-    /// Each part starts the app again, and a missing element ends only its own part.
-    @MainActor private func newScreens(_ style: String, _ extra: [String]) {
+    // In all of these a missing element ends only its own part.
+    @MainActor private func newSettings(_ style: String, _ extra: [String]) {
         continueAfterFailure = true
-        recovery(style, extra)
         trainingDays(style, extra)
         heartZones(style, extra)
+    }
+
+    @MainActor private func newHistory(_ style: String, _ extra: [String]) {
+        continueAfterFailure = true
         pastWorkout(style, extra)
+    }
+
+    @MainActor private func newWorkout(_ style: String, _ extra: [String]) {
+        continueAfterFailure = true
         stretches(style, extra)
         finishSummary(style, extra)
+        cardio(style, extra)
+    }
+
+    @MainActor private func newProgress(_ style: String, _ extra: [String]) {
+        continueAfterFailure = true
+        recovery(style, extra)
+        lookBack(style, extra)
     }
 
     @MainActor private func recovery(_ style: String, _ extra: [String]) {
@@ -108,13 +122,7 @@ final class ScreenshotTests: ScreenTestCase {
         if press(button("Cool Down")) { attach("\(style)-39-cool-down") }
     }
 
-    /// Monthly summary, routine progress, body measurements, places, the Apple Health switch and a cardio set.
-    /// Light and large text only, to keep the run short.
-    @MainActor private func roundTwo(_ style: String, _ extra: [String]) {
-        lookBack(style, extra)
-        cardio(style, extra)
-    }
-
+    /// Monthly summary, routine progress, body measurements, places and the Apple Health switch.
     @MainActor private func lookBack(_ style: String, _ extra: [String]) {
         launch(["-demo"] + extra)
         openTab("Progress")
