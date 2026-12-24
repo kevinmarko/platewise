@@ -2,7 +2,7 @@ import SwiftUI
 import UIKit
 import PlatewiseKit
 
-private struct OpenSettingsButton: View {
+struct OpenSettingsButton: View {
     @Environment(\.openURL) private var openURL
 
     var body: some View {

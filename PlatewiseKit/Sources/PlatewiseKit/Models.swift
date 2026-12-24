@@ -222,6 +222,12 @@ public struct Profile: Codable, Hashable, Sendable {
     public var saveToHealth: Bool?
     /// Open the Watch app when a workout starts on the iPhone. Missing means off.
     public var openWatchApp: Bool?
+    /// Calendar weekdays (1 is Sunday) the lifter means to train. See TrainingDays.
+    public var trainingDays: [Int]?
+    /// iPhone only; missing means off.
+    public var trainingReminders: Bool?
+    /// Minutes after midnight. Missing means TrainingDays.defaultMinute.
+    public var reminderMinute: Int?
     public init() {}
 }
 public struct BodyMetric: Codable, Identifiable, Hashable, Sendable {

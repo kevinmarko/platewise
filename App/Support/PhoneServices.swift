@@ -18,6 +18,9 @@ final class PhoneServices {
     /// From the Watch, while both show the workout; nil when there was no reading for a while.
     private(set) var liveHeartRate: Int?
 
+    /// Training day notifications. Kept in step with the settings from here.
+    let reminders: TrainingReminders
+
     @ObservationIgnored private let model: AppModel
     @ObservationIgnored private let healthSaver = HealthSaver()
     @ObservationIgnored private let activity = LiveActivityController()
@@ -33,6 +36,7 @@ final class PhoneServices {
     /// Runs in App.init, also when the system launches the app in the background for a Live Activity button or for Watch data.
     init(model: AppModel) {
         self.model = model
+        reminders = TrainingReminders(model: model)
         live = LiveLink(model: model, me: .phone)
         lastActive = model.active?.id
         model.onWorkoutChange = { [weak self] _, _ in self?.workoutChanged() }
@@ -71,6 +75,7 @@ final class PhoneServices {
         }
         readHealth()
         showWorkout()
+        reminders.refresh()
     }
 
     /// Asks for permission and turns saving on.
@@ -91,6 +96,7 @@ final class PhoneServices {
         await alerts.ask()
         alertsAllowed = await alerts.allowed()
         showWorkout()
+        reminders.refresh()
     }
     func syncWatchNow() { watch.send() }
 
@@ -100,11 +106,13 @@ final class PhoneServices {
         readHealth()
         alerts.forget()
         showWorkout()
+        reminders.refresh()
         Task { alertsAllowed = await alerts.allowed(); await saveToHealth() }
     }
     private func dataChanged() {
         readHealth()
         showWorkout() // the unit or the sound setting may be different
+        reminders.sync() // also after a restore or "Delete everything"
         watch.sendSoon()
     }
     private func workoutChanged() {

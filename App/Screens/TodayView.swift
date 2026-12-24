@@ -157,6 +157,7 @@ struct TodayView: View {
             exerciseList
             otherStarts
             TodayWeek()
+            TrainingDayLine()
             nudges
         }
         .frame(maxWidth: .infinity, alignment: .leading)
