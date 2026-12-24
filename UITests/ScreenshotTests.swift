@@ -19,9 +19,15 @@ final class ScreenshotTests: ScreenTestCase {
     @MainActor func testMoreScreensLight() { more("light", []) }
     @MainActor func testMoreScreensDark() { more("dark", ["-dark"]) }
 
-    @MainActor func testNewScreensLight() { newScreens("light", []) }
+    @MainActor func testNewScreensLight() {
+        newScreens("light", [])
+        roundTwo("light", [])
+    }
     @MainActor func testNewScreensDark() { newScreens("dark", ["-dark"]) }
-    @MainActor func testNewScreensLargeText() { newScreens("large-text", Self.largeText) }
+    @MainActor func testNewScreensLargeText() {
+        newScreens("large-text", Self.largeText)
+        roundTwo("large-text", Self.largeText)
+    }
 
     /// Recovery, training days, heart rate zones, comparison, sharing, stretches and the finish summary.
     /// Each part starts the app again, and a missing element ends only its own part.
@@ -100,6 +106,62 @@ final class ScreenshotTests: ScreenTestCase {
             _ = press(button("Close"))
         }
         if press(button("Cool Down")) { attach("\(style)-39-cool-down") }
+    }
+
+    /// Monthly summary, routine progress, body measurements, places, the Apple Health switch and a cardio set.
+    /// Light and large text only, to keep the run short.
+    @MainActor private func roundTwo(_ style: String, _ extra: [String]) {
+        lookBack(style, extra)
+        cardio(style, extra)
+    }
+
+    @MainActor private func lookBack(_ style: String, _ extra: [String]) {
+        launch(["-demo"] + extra)
+        openTab("Progress")
+        if press(button(startingWith: "Monthly Summary")) {
+            attach("\(style)-40-monthly-summary")
+            app.swipeUp()
+            attach("\(style)-40b-monthly-summary-more")
+            back()
+        }
+        if press(button(startingWith: "Routine Progress")) {
+            attach("\(style)-41-routine-progress")
+            app.swipeUp()
+            attach("\(style)-41b-routine-progress-more")
+            back()
+        }
+        if press(button("Body Measurements")) {
+            attach("\(style)-42-measurements")
+            if press(button(startingWith: "Waist")) {
+                attach("\(style)-42b-waist")
+                app.swipeUp()
+                attach("\(style)-42c-waist-history")
+            }
+        }
+        openTab("Today")
+        guard press(button("Settings")), reach(button(startingWith: "Home")) else { return }
+        attach("\(style)-43-places")
+        button(startingWith: "Home").tap()
+        attach("\(style)-43b-place")
+        app.swipeUp()
+        attach("\(style)-43c-place-weights")
+        back()
+        // Only pictured: tapping the button would ask for permission.
+        if reach(button("Show Apple Health Workouts")) { attach("\(style)-44-health-workouts-setting") }
+    }
+
+    @MainActor private func cardio(_ style: String, _ extra: [String]) {
+        launch(["-demo"] + extra)
+        guard press(button("Start an Empty Workout")), press(button("Add Exercise")), press(button("Cardio")) else { return }
+        attach("\(style)-45-cardio-picker")
+        guard press(button(startingWith: "Treadmill run")), press(button(startingWith: "Add 1")) else { return }
+        attach("\(style)-46-cardio-set")
+        guard press(button("Start Stopwatch")) else { return }
+        attach("\(style)-47-cardio-stopwatch")
+    }
+
+    @MainActor private func back() {
+        app.navigationBars.buttons.element(boundBy: 0).tap()
     }
 
     /// Logs the warm-ups and one working set, so there is something to compare and share, then finishes.

@@ -159,6 +159,11 @@ final class WorkoutImportTests: XCTestCase {
         DemoData.seed(m, now: now)
         XCTAssertEqual(m.routines.map(\.name).sorted(), [DemoData.lowerName, DemoData.upperName])
         XCTAssertEqual(m.sessions.count, DemoData.weeks * 3)
+        // The screen tests rely on a second place that is not the current one, and on measurements to chart.
+        XCTAssertEqual(m.places.map(\.name), ["Gym", "Home"])
+        XCTAssertEqual(m.currentPlace?.name, "Gym")
+        XCTAssertEqual(m.profile?.equipment, Equipment.allCases)
+        XCTAssertEqual(m.measurements(.waist).count, 6)
         XCTAssertTrue(m.sessions.allSatisfy { $0.endedAt! < now && $0.exercises.allSatisfy { m.exercise($0.exerciseId) != nil } })
         XCTAssertGreaterThan(m.sessions.first!.startedAt - m.sessions.last!.startedAt, 60 * dayMs)
         XCTAssertNotNil(m.todayRoutine); XCTAssertNil(m.active)

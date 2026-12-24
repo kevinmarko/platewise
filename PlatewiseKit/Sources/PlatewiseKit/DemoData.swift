@@ -63,6 +63,19 @@ public enum DemoData {
         for w in 0...weeks {
             model.addBodyMetric(toKg(178 + Double(weeks - w) * 0.4, .lb), at: now - Double((weeks - w) * 7) * dayMs - 3_600_000)
         }
+        // Every other week, for the pictures of body measurements.
+        for w in stride(from: 0, through: weeks, by: 2) {
+            let at = now - Double((weeks - w) * 7) * dayMs - 3_600_000
+            model.addBodyMeasurement(.waist, (34 - Double(w) * 0.15) * BodyMeasurements.cmPerInch, at: at)
+            model.addBodyMeasurement(.upperArm, (13.5 + Double(w) * 0.05) * BodyMeasurements.cmPerInch, at: at)
+        }
+        // A second place with a short rack of dumbbells. The gym stays the current one.
+        if let home = model.addPlace(name: "Home") {
+            model.changePlace(home.id) {
+                $0.equipment = [.bodyweight, .dumbbell, .bench]
+                $0.dumbbellsKg = [10, 15, 20, 25, 30].map { toKg($0, .lb) }
+            }
+        }
     }
 }
 #endif

@@ -11,6 +11,11 @@ Make routines, log sets, see the bar loaded for you. Native SwiftUI. No account,
 - Heart rate zones from your Apple Watch, live and for each finished workout.
 - "Listen" reads the steps of an exercise aloud, on iPhone and Watch.
 - A drawn, moving figure for most exercises.
+- Cardio: runs, rides, rows and more, logged by time and distance with a stopwatch and pace.
+- Places: keep the equipment, dumbbells and plates of up to five places, and get weights you can load there.
+- Body measurements with their change and a chart, on the Progress tab.
+- Workouts from Apple Watch and other apps can be shown in History, read from Apple Health.
+- Monthly summary and routine progress: how this month and each exercise compare with before.
 
 ## Put it on your iPhone (free Apple account)
 
