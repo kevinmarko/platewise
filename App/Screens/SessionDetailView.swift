@@ -64,7 +64,7 @@ struct SessionDetailView: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
-                if !editing { Button("Share workout", systemImage: "square.and.arrow.up") { sharing = true } }
+                if !editing { Button("Share Workout", systemImage: "square.and.arrow.up") { sharing = true } }
             }
             ToolbarItem(placement: .topBarTrailing) {
                 Button(editing ? "Done" : "Edit") { toggleEditing(session) }

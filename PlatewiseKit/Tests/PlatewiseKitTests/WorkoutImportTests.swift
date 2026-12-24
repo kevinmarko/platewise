@@ -163,5 +163,12 @@ final class WorkoutImportTests: XCTestCase {
         XCTAssertGreaterThan(m.sessions.first!.startedAt - m.sessions.last!.startedAt, 60 * dayMs)
         XCTAssertNotNil(m.todayRoutine); XCTAssertNil(m.active)
         XCTAssertNotNil(m.todayRoutine.flatMap { m.prescription($0.days[0].exercises[0])?.weightKg })
+        // What the newer screens show in the screen tests.
+        XCTAssertNotNil(m.nextTrainingDayLine(now: now.date))
+        XCTAssertEqual(m.profile?.maxHeartRate, 180)
+        XCTAssertTrue(m.sessions.allSatisfy { s in s.heartZones.map { $0.below >= 0 && $0.total == Int((s.endedAt! - s.startedAt) / 1000) } == true })
+        XCTAssertFalse(Recovery.recovering(m.muscleRecovery(now: now)).isEmpty)
+        XCTAssertTrue(m.comparison(m.sessions[0]).allSatisfy { $0.before != nil })
+        XCTAssertTrue(TrainingDays.reminders(m.profile).isEmpty, "nothing that would ask for permission")
     } }
 }

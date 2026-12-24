@@ -9,7 +9,7 @@ struct TrainingDaysLink: View {
         NavigationLink {
             TrainingDaysView()
         } label: {
-            LabeledContent("Training days", value: TrainingDays.summary(model.profile?.trainingDays))
+            LabeledContent("Training Days", value: TrainingDays.summary(model.profile?.trainingDays))
         }
     }
 }
@@ -17,10 +17,14 @@ struct TrainingDaysLink: View {
 struct TrainingDaysView: View {
     var body: some View {
         Form {
-            TrainingDaysPicker()
-            TrainingDaysReminder()
+            Group {
+                TrainingDaysPicker()
+                TrainingDaysReminder()
+            }
+            .listRowBackground(Theme.card)
         }
-        .navigationTitle("Training days")
+        .appScreen()
+        .navigationTitle("Training Days")
         .navigationBarTitleDisplayMode(.inline)
     }
 }
@@ -64,7 +68,7 @@ private struct TrainingDaysReminder: View {
                 Text("Notifications are off for Platewise, so it can’t remind you. Allow them in the Settings app.")
                 OpenSettingsButton()
             } else if isOn && services.reminders.allowed == nil {
-                Button("Allow notifications") {
+                Button("Allow Notifications") {
                     Task { await services.reminders.turnOn() }
                 }
             }

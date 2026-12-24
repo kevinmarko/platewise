@@ -44,4 +44,20 @@ The simulator cannot test most of this. Use a routine with a short rest (30 seco
 33. During a workout, tap "How to" under the weight. Close it and check the set you were on has not changed.
 34. On the Watch, tap the exercise name during a workout. The figure and the steps appear, and the crown scrolls them.
 
+## Training days and reminders
+35. Settings > Training Days: pick today, turn on "Remind me on these days", allow notifications and set the time two minutes ahead. Lock the phone: the reminder comes. Turn the switch off, set a new time and check that none comes.
+36. With reminders on, start a rest during a workout. The rest alert still comes.
+
+## Heart rate zones
+37. Settings > Heart Rate Zones: choose "From my age". Start a workout on the Watch: the zone shows beside the heart rate, and on the iPhone under the clock.
+38. Finish after a few minutes, once on the Watch and once on the iPhone with the Watch following. The workout in History shows the time in zones.
+39. Finish on the iPhone while the Watch is out of reach, then bring it back. The zones arrive, and time after the finish is not counted.
+
+## Listen, stretches and sharing
+40. Play music, open an exercise and tap "Listen". The music gets quieter, the words are read even with the silent switch on, and the music comes back after. Try the same on the Watch.
+41. Tap "Listen" during a rest in a workout. The end-of-rest sound is heard between the words.
+42. "Warm Up" on Today: the phone taps at each new stretch and stays awake. Lock it halfway and unlock: the timer is at the right place.
+43. Finish a workout and tap "Cool Down". Do the stretches fit what you trained?
+44. Share a finished workout: send the picture in Messages and save it to Photos. Every line is readable.
+
 If something fails, note its number and what you saw.

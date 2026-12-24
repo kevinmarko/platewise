@@ -42,11 +42,13 @@ struct SummaryComparison: View {
     var body: some View {
         let items: [ExerciseComparison] = model.comparison(session)
         if !items.isEmpty {
-            VStack(alignment: .leading, spacing: 16) {
-                Text("Compared with last time").font(.plate(.title3)).accessibilityAddTraits(.isHeader)
-                ForEach(items) { item in ComparisonBlock(item: item, unit: model.unit) }
+            VStack(alignment: .leading, spacing: 8) {
+                SectionTitle(text: "Compared With Last Time")
+                VStack(alignment: .leading, spacing: 16) {
+                    ForEach(items) { item in ComparisonBlock(item: item, unit: model.unit) }
+                }
+                .card()
             }
-            .padding(16)
         }
     }
 }
@@ -64,7 +66,7 @@ struct ComparisonSection: View {
                 DisclosureGroup(isExpanded: $open) {
                     ForEach(items) { item in ComparisonBlock(item: item, unit: model.unit) }
                 } label: {
-                    Text("Compared with last time").font(.plate(.headline)).frame(minHeight: 44)
+                    Text("Compared With Last Time").font(.plate(.headline)).frame(minHeight: 44)
                 }
             }
         }

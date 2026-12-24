@@ -8,6 +8,7 @@ open class XCTestCase: NSObject {
     open func tearDown() {}
     public func add(_ attachment: XCTAttachment) {}
 }
+public func XCTFail(_ message: String = "", file: StaticString = #filePath, line: UInt = #line) {}
 public func XCTAssertTrue(_ expression: @autoclosure () throws -> Bool, _ message: @autoclosure () -> String = "", file: StaticString = #filePath, line: UInt = #line) {}
 
 @MainActor public class XCUIElementQuery: NSObject {

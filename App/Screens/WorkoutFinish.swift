@@ -27,7 +27,7 @@ struct WorkoutFinishSheet: View {
                 .listRowBackground(Theme.card)
             }
             .appScreen()
-            .navigationTitle(done > 0 ? "Finish Workout" : "Nothing logged yet")
+            .navigationTitle(done > 0 ? "Finish Workout" : "Nothing Logged Yet")
             .navigationBarTitleDisplayMode(.inline)
             .scrollDismissesKeyboard(.interactively)
             .safeAreaInset(edge: .bottom) {
@@ -37,7 +37,7 @@ struct WorkoutFinishSheet: View {
                         .accessibilityIdentifier("confirmFinish")
                         .padding(.horizontal, 16)
                         .padding(.vertical, 8)
-                        .background(Color(.systemGroupedBackground))
+                        .background(Theme.background)
                 }
             }
             .confirmationDialog("Discard workout?", isPresented: $confirm, titleVisibility: .visible) {
@@ -84,15 +84,15 @@ struct WorkoutSummaryView: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 0) {
+            VStack(alignment: .leading, spacing: 16) {
                 band
-                Button("Share this workout", systemImage: "square.and.arrow.up") { sharing = true }
+                Button("Share This Workout", systemImage: "square.and.arrow.up") { sharing = true }
                     .buttonStyle(.secondary)
-                    .padding([.horizontal, .top], 16)
                 CoolDownButton(session: session)
                 notes
                 SummaryComparison(session: session)
             }
+            .padding(16)
         }
         .safeAreaInset(edge: .bottom) {
             Button("Done", action: onDone)
@@ -117,7 +117,6 @@ struct WorkoutSummaryView: View {
             }
         }
         .card()
-        .padding(16)
     }
 
     @ViewBuilder private var stats: some View {
@@ -143,7 +142,6 @@ struct WorkoutSummaryView: View {
                 ForEach(list.indices, id: \.self) { i in note(list[i]) }
             }
             .card()
-            .padding(.horizontal, 16)
         }
     }
     private func note(_ n: ReviewNote) -> some View {

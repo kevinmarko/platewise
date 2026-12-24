@@ -20,7 +20,7 @@ final class FlowTests: ScreenTestCase {
         tap(app.buttons["confirmFinish"])
 
         expect(app.staticTexts["Workout Saved"], "the summary")
-        expect(anything(containing: "What to know"), "the notes for next time")
+        expect(anything(containing: "What to Know"), "the notes for next time")
         tap(button("Done"))
         openTab("History")
         expect(anything(containing: "My routine"), "the workout in History")

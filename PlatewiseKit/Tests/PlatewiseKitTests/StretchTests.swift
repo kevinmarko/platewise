@@ -169,6 +169,6 @@ final class StretchTests: XCTestCase {
         let t = try timer()
         XCTAssertTrue(t.announcement(t.position(at: 46_000), kind: .warmUp).hasPrefix("Get ready: Leg swings, left side."))
         XCTAssertEqual(t.announcement(t.position(at: 52_000), kind: .warmUp), "Start. Leg swings, left side, 20 seconds.")
-        XCTAssertEqual(t.announcement(nil, kind: .coolDown), "Cool-down done.")
+        XCTAssertEqual(t.announcement(nil, kind: .coolDown), "Cool-down Done.")
     }
 }

@@ -24,7 +24,7 @@ struct ProgressRecoverySection: View {
 
     private var label: some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text("Muscle recovery").font(.headline)
+            Text("Muscle Recovery").font(.headline)
             Text(line).font(.subheadline).foregroundStyle(.secondary)
         }
         .padding(.vertical, 2)
@@ -41,6 +41,7 @@ struct ProgressRecoverySection: View {
 /// "What can I train today?": an estimate per muscle from the sets logged.
 struct RecoveryView: View {
     @Environment(AppModel.self) private var model
+    @Environment(Router.self) private var router
     @Environment(\.scenePhase) private var scenePhase
     @State private var all: [MuscleRecovery] = []
     @State private var now: Millis = nowMs()
@@ -50,16 +51,20 @@ struct RecoveryView: View {
     var body: some View {
         List {
             if hasHistory {
-                summary
-                rows("Recovering", Recovery.recovering(all))
-                rows("Ready", Recovery.rested(all))
-                untrained
-                method
+                Group {
+                    summary
+                    rows("Recovering", Recovery.recovering(all))
+                    rows("Ready", Recovery.rested(all))
+                    untrained
+                    method
+                }
+                .listRowBackground(Theme.card)
             }
         }
+        .appScreen()
         .listStyle(.insetGrouped)
         .overlay { if !hasHistory { empty } }
-        .navigationTitle("Muscle recovery")
+        .navigationTitle("Muscle Recovery")
         .navigationBarTitleDisplayMode(.inline)
         .onAppear { update() }
         .onChange(of: model.sessions) { _, _ in update() }
@@ -74,9 +79,11 @@ struct RecoveryView: View {
 
     private var empty: some View {
         ContentUnavailableView {
-            Label("Nothing to estimate yet", systemImage: "figure.strengthtraining.traditional")
+            Label("Nothing to Estimate Yet", systemImage: "figure.strengthtraining.traditional")
         } description: {
             Text("Log a set in a workout and you will see which muscles are still recovering. Warm-up sets do not count.")
+        } actions: {
+            Button("Go to Today") { router.tab = .today }.buttonStyle(.primary)
         }
     }
 
@@ -122,7 +129,7 @@ struct RecoveryView: View {
             Section {
                 Text(list.map(\.muscle.label).joined(separator: ", "))
             } header: {
-                ProgressHeading(text: "Not trained yet")
+                ProgressHeading(text: "Not Trained Yet")
             }
         }
     }
@@ -132,7 +139,7 @@ struct RecoveryView: View {
             Text("Each hard set adds 8 hours before a muscle counts as ready. A set where the muscle only helps adds 4. Sets add up, to 4 days at most. Warm-up sets do not count.")
             Text("Sleep, food, how heavy you went and how you feel are not counted, so go by how you feel too.")
         } header: {
-            ProgressHeading(text: "How this is worked out")
+            ProgressHeading(text: "How This Is Worked Out")
         }
     }
 }

@@ -2,7 +2,7 @@ import SwiftUI
 import PlatewiseKit
 import AudioToolbox
 
-/// "Warm up", under the start button on Today. It sits on the coloured band.
+/// "Warm Up", under the start button on Today.
 struct WarmUpButton: View {
     let day: RoutineDay?
     @Environment(AppModel.self) private var model
@@ -11,26 +11,17 @@ struct WarmUpButton: View {
     var body: some View {
         // Nothing is suggested while the health answers say to see a clinician.
         if model.screening?.status != .refer {
-            Button { showing = true } label: { label }
-                .buttonStyle(.plain)
+            Button("Warm Up", systemImage: "figure.walk") { showing = true }
+                .buttonStyle(.secondary)
                 .accessibilityHint("Opens a few gentle movements")
                 .fullScreenCover(isPresented: $showing) {
                     StretchView(kind: .warmUp, muscles: model.stretchMuscles(today: day))
                 }
         }
     }
-
-    private var label: some View {
-        Label("Warm up", systemImage: "figure.walk")
-            .font(.headline)
-            .padding(.horizontal, 12)
-            .frame(maxWidth: .infinity, minHeight: 44)
-            .overlay { RoundedRectangle(cornerRadius: 12).strokeBorder(lineWidth: 1.5) }
-            .contentShape(Rectangle())
-    }
 }
 
-/// "Cool down", on the summary of a finished workout.
+/// "Cool Down", on the summary of a finished workout.
 struct CoolDownButton: View {
     let session: Session
     @Environment(AppModel.self) private var model
@@ -38,11 +29,9 @@ struct CoolDownButton: View {
 
     var body: some View {
         if model.screening?.status != .refer {
-            Button("Cool down") { showing = true }
+            Button("Cool Down", systemImage: "figure.cooldown") { showing = true }
                 .buttonStyle(.secondary)
                 .accessibilityHint("Opens a few still stretches")
-                .padding(.horizontal, 16)
-                .padding(.top, 16)
                 .fullScreenCover(isPresented: $showing) {
                     StretchView(kind: .coolDown, muscles: model.stretchMuscles(of: session))
                 }
@@ -102,6 +91,7 @@ private struct StretchSetup: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(16)
         }
+        .appScreen()
         .safeAreaInset(edge: .bottom) {
             Button("Start", action: onStart)
                 .buttonStyle(.primary)
@@ -129,9 +119,10 @@ private struct StretchSetup: View {
         VStack(alignment: .leading, spacing: 0) {
             ForEach(steps.filter { $0.side != .right }) { (step: StretchStep) in
                 row(step)
-                Divider()
+                if step.id != steps.last(where: { $0.side != .right })?.id { Divider() }
             }
         }
+        .card()
     }
 
     private func row(_ step: StretchStep) -> some View {
@@ -195,6 +186,7 @@ private struct StretchPlayer: View {
                 details(step, p.index)
             }
         }
+        .appScreen()
         .safeAreaInset(edge: .bottom) { controls }
     }
 
@@ -207,14 +199,13 @@ private struct StretchPlayer: View {
             }
             Text(state(p)).font(.headline)
             Text(clockText(seconds))
-                .font(.system(size: 80, weight: .heavy).width(.expanded))
+                .font(.system(size: 80, weight: .bold))
                 .monospacedDigit()
                 .lineLimit(1)
                 .minimumScaleFactor(0.5)
                 .accessibilityLabel("\(plural(Int(seconds), "second")) left")
                 .accessibilityAddTraits(.updatesFrequently)
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
         .card()
         .padding([.horizontal, .top], 16)
     }
@@ -234,7 +225,7 @@ private struct StretchPlayer: View {
             Text(next).font(.headline)
             Text("Stop if anything hurts.").font(.subheadline).foregroundStyle(.secondary)
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .card()
         .padding(16)
     }
 
@@ -260,10 +251,10 @@ private struct StretchPlayer: View {
     private var done: some View {
         ScrollView {
             Text(kind.doneTitle).font(.plate(.largeTitle)).accessibilityAddTraits(.isHeader)
-                .frame(maxWidth: .infinity, alignment: .leading)
                 .card()
                 .padding(16)
         }
+        .appScreen()
         .safeAreaInset(edge: .bottom) {
             Button("Done", action: onDone)
                 .buttonStyle(.primary)

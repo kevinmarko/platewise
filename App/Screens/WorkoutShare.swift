@@ -1,33 +1,37 @@
 import SwiftUI
 import PlatewiseKit
 
-/// The picture of a finished workout. It looks the same in light and dark: fixed colours and type sizes.
+/// The picture of a finished workout: the app's charcoal cards, the same in light and dark, with fixed colours and type sizes.
 struct WorkoutShareCardView: View {
     let card: WorkoutShareCard
     let accent: Accent
 
-    private let ink = Color(red: 0.07, green: 0.07, blue: 0.08)
-    private let grey = Color(red: 0.36, green: 0.36, blue: 0.39)
+    private let grey = Color.white.opacity(0.65)
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
+        VStack(alignment: .leading, spacing: 12) {
             top
-            VStack(alignment: .leading, spacing: 20) {
-                stats
-                if !card.records.isEmpty { records }
-                if !card.exercises.isEmpty { exercises }
-                Text("Platewise").font(heavy(13)).foregroundStyle(grey)
-            }
-            .padding(20)
+            picture(stats)
+            if !card.records.isEmpty { picture(records) }
+            if !card.exercises.isEmpty { picture(exercises) }
+            Text("Platewise").font(heavy(13)).foregroundStyle(grey)
         }
-        .foregroundStyle(ink)
+        .padding(16)
+        .foregroundStyle(Color.white)
         .frame(width: 390, alignment: .leading)
         .fixedSize(horizontal: false, vertical: true)
-        .background(Color.white)
-        .environment(\.colorScheme, .light)
+        .background(Theme.pictureBackground)
+        .environment(\.colorScheme, .dark)
     }
 
-    private func heavy(_ size: CGFloat) -> Font { .system(size: size, weight: .heavy).width(.expanded) }
+    private func picture(_ content: some View) -> some View {
+        content
+            .padding(16)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(Theme.pictureCard, in: RoundedRectangle(cornerRadius: Theme.cardRadius))
+    }
+
+    private func heavy(_ size: CGFloat) -> Font { .system(size: size, weight: .bold) }
     private var day: String { card.startedAt.date.formatted(date: .complete, time: .omitted) }
 
     private var top: some View {
@@ -36,9 +40,9 @@ struct WorkoutShareCardView: View {
             Text(day).font(.system(size: 15))
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(20)
+        .padding(16)
         .foregroundStyle(Theme.onAccent(accent))
-        .background(Theme.plate(accent))
+        .background(Theme.plate(accent), in: RoundedRectangle(cornerRadius: Theme.cardRadius))
     }
 
     private var stats: some View {
@@ -100,8 +104,9 @@ struct WorkoutShareSheet: View {
     var body: some View {
         NavigationStack {
             ScrollView { preview.padding(16) }
+                .appScreen()
                 .safeAreaInset(edge: .bottom) { share }
-                .navigationTitle("Share workout")
+                .navigationTitle("Share Workout")
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) { Button("Close") { dismiss() } }
@@ -116,11 +121,12 @@ struct WorkoutShareSheet: View {
                 .resizable()
                 .scaledToFit()
                 .frame(maxWidth: 390)
-                .overlay { Rectangle().strokeBorder(Color.secondary.opacity(0.4), lineWidth: 1) }
+                .clipShape(RoundedRectangle(cornerRadius: Theme.cardRadius))
+                .overlay { RoundedRectangle(cornerRadius: Theme.cardRadius).strokeBorder(Color.secondary.opacity(0.4), lineWidth: 1) }
                 .frame(maxWidth: .infinity)
                 .accessibilityLabel(spoken)
         } else if failed {
-            Text("Could not make the picture. Close this and try again.")
+            Text("Could not make the picture. Close this and try again.").card()
         } else {
             ProgressView()
         }
@@ -129,12 +135,12 @@ struct WorkoutShareSheet: View {
     @ViewBuilder private var share: some View {
         if let picture {
             ShareLink(item: picture, preview: SharePreview(session.name, image: picture)) {
-                Label("Share picture", systemImage: "square.and.arrow.up")
+                Label("Share Picture", systemImage: "square.and.arrow.up")
             }
             .buttonStyle(.primary)
             .padding(.horizontal, 16)
             .padding(.vertical, 8)
-            .background(Color(.systemBackground))
+            .background(Theme.background)
         }
     }
 

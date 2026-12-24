@@ -11,7 +11,7 @@ struct SettingsHeartZones: View {
 
     var body: some View {
         Section {
-            Picker("Maximum heart rate", selection: choice) {
+            Picker("Maximum Heart Rate", selection: choice) {
                 Text("Off").tag(Choice.off)
                 Text("From my age").tag(Choice.age)
                 Text("I know mine").tag(Choice.own)
@@ -23,7 +23,7 @@ struct SettingsHeartZones: View {
             }
             if let max = model.profile?.maxHeartRate { zones(max) }
         } header: {
-            Text("Heart rate zones")
+            Text("Heart Rate Zones")
         } footer: {
             Text(footer)
         }

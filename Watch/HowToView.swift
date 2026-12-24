@@ -78,6 +78,7 @@ private struct ListenButton: View {
             Label(reading ? "Stop" : "Listen", systemImage: reading ? "stop.fill" : "speaker.wave.2.fill")
                 .frame(maxWidth: .infinity, minHeight: 44)
         }
+        .buttonStyle(.secondary)
     }
 }
 

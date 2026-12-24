@@ -42,6 +42,26 @@ class ScreenTestCase: XCTestCase {
         element.tap()
     }
 
+    /// Scrolls down to the element. When it is not there the test is marked as failed and carries on.
+    @MainActor func reach(_ element: XCUIElement, file: StaticString = #filePath, line: UInt = #line) -> Bool {
+        _ = element.waitForExistence(timeout: 5)
+        var swipes = 0
+        while !(element.exists && element.isHittable) && swipes < 12 {
+            app.swipeUp()
+            swipes += 1
+        }
+        if element.exists && element.isHittable { return true }
+        XCTFail("Missing: \(element)", file: file, line: line)
+        return false
+    }
+
+    /// `reach`, then tap.
+    @MainActor func press(_ element: XCUIElement, file: StaticString = #filePath, line: UInt = #line) -> Bool {
+        guard reach(element, file: file, line: line) else { return false }
+        element.tap()
+        return true
+    }
+
     /// Onboarding steps 1 and 2.
     @MainActor func setUpGym() {
         tap(button("Continue"))

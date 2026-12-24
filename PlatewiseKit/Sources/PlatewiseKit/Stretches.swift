@@ -10,9 +10,9 @@ public enum StretchKind: String, Codable, CaseIterable, Sendable {
     /// Still holds after it.
     case coolDown = "cooldown"
 
-    public var title: String { self == .warmUp ? "Warm up" : "Cool down" }
+    public var title: String { self == .warmUp ? "Warm Up" : "Cool Down" }
     public var noun: String { self == .warmUp ? "warm-up" : "cool-down" }
-    public var doneTitle: String { self == .warmUp ? "Warm-up done" : "Cool-down done" }
+    public var doneTitle: String { self == .warmUp ? "Warm-up Done" : "Cool-down Done" }
 }
 
 public struct Stretch: Codable, Identifiable, Hashable, Sendable {

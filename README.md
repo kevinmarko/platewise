@@ -2,6 +2,16 @@
 
 Make routines, log sets, see the bar loaded for you. Native SwiftUI. No account, no server.
 
+## What it does beyond logging
+
+- Muscle recovery: an estimate from your sets, on the Progress tab.
+- Training days: pick your weekdays in Settings, see the next one on Today, with optional reminders.
+- After a workout: compared with last time, and a picture of it to share.
+- Guided warm-ups from Today and cool-downs after finishing.
+- Heart rate zones from your Apple Watch, live and for each finished workout.
+- "Listen" reads the steps of an exercise aloud, on iPhone and Watch.
+- A drawn, moving figure for most exercises.
+
 ## Put it on your iPhone (free Apple account)
 
 1. Open `Platewise.xcodeproj` in Xcode 16 or later.

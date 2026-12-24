@@ -19,6 +19,99 @@ final class ScreenshotTests: ScreenTestCase {
     @MainActor func testMoreScreensLight() { more("light", []) }
     @MainActor func testMoreScreensDark() { more("dark", ["-dark"]) }
 
+    @MainActor func testNewScreensLight() { newScreens("light", []) }
+    @MainActor func testNewScreensDark() { newScreens("dark", ["-dark"]) }
+    @MainActor func testNewScreensLargeText() { newScreens("large-text", Self.largeText) }
+
+    /// Recovery, training days, heart rate zones, comparison, sharing, stretches and the finish summary.
+    /// Each part starts the app again, and a missing element ends only its own part.
+    @MainActor private func newScreens(_ style: String, _ extra: [String]) {
+        continueAfterFailure = true
+        recovery(style, extra)
+        trainingDays(style, extra)
+        heartZones(style, extra)
+        pastWorkout(style, extra)
+        stretches(style, extra)
+        finishSummary(style, extra)
+    }
+
+    @MainActor private func recovery(_ style: String, _ extra: [String]) {
+        launch(["-demo"] + extra)
+        openTab("Progress")
+        guard press(button(startingWith: "Muscle Recovery")) else { return }
+        attach("\(style)-30-recovery")
+        app.swipeUp()
+        attach("\(style)-30b-recovery-more")
+    }
+
+    @MainActor private func trainingDays(_ style: String, _ extra: [String]) {
+        launch(["-demo"] + extra)
+        // The line on Today about the next training day.
+        if reach(anything(containing: "raining day")) { attach("\(style)-31-today-training-day") }
+        launch(["-demo"] + extra)
+        guard press(button("Settings")), press(button(startingWith: "Training Days")) else { return }
+        // The reminder switch is left alone: it would ask for permission.
+        attach("\(style)-31b-training-days")
+        app.swipeUp()
+        attach("\(style)-31c-training-days-reminder")
+    }
+
+    @MainActor private func heartZones(_ style: String, _ extra: [String]) {
+        launch(["-demo"] + extra)
+        guard press(button("Settings")), reach(anything(containing: "Zone 5, very hard")) else { return }
+        attach("\(style)-32-heart-zone-settings")
+    }
+
+    @MainActor private func pastWorkout(_ style: String, _ extra: [String]) {
+        launch(["-demo"] + extra)
+        openTab("History")
+        guard press(button(startingWith: "Lower body")) else { return }
+        if press(anything(containing: "Compared With Last Time")) {
+            attach("\(style)-33-workout-comparison")
+            app.swipeUp()
+            attach("\(style)-33b-workout-comparison-more")
+        }
+        if reach(anything(containing: "Zone 1, very light")) { attach("\(style)-33c-workout-heart-zones") }
+        // The toolbar button stays put however far the list has been scrolled.
+        guard press(button("Share Workout")) else { return }
+        shareCard("\(style)-34-share-card")
+    }
+
+    @MainActor private func stretches(_ style: String, _ extra: [String]) {
+        launch(["-demo"] + extra)
+        guard press(button("Warm Up")) else { return }
+        attach("\(style)-35-stretch-chooser")
+        guard press(button("Start")) else { return }
+        attach("\(style)-36-stretch-timer")
+        app.swipeUp()
+        attach("\(style)-36b-stretch-timer-more")
+    }
+
+    @MainActor private func finishSummary(_ style: String, _ extra: [String]) {
+        launch(["-demo"] + extra)
+        guard press(button("Start Workout")), press(button("Log Set")), press(button("Finish")),
+              press(app.buttons["confirmFinish"]), reach(app.staticTexts["Workout Saved"]) else { return }
+        attach("\(style)-37-finish-summary")
+        app.swipeUp()
+        attach("\(style)-37b-finish-summary-more")
+
+        // Starting over is simpler than scrolling back to the buttons at the top.
+        launch(["-demo"] + extra)
+        guard press(button("Start Workout")), press(button("Log Set")), press(button("Finish")),
+              press(app.buttons["confirmFinish"]) else { return }
+        if press(button("Share This Workout")) {
+            shareCard("\(style)-38-summary-share-card")
+            _ = press(button("Close"))
+        }
+        if press(button("Cool Down")) { attach("\(style)-39-cool-down") }
+    }
+
+    /// The preview is drawn after the sheet opens. The button under it shows that it is there.
+    @MainActor private func shareCard(_ name: String) {
+        _ = reach(button("Share Picture"))
+        attach(name)
+    }
+
     /// Screens behind menus and links.
     @MainActor private func more(_ style: String, _ extra: [String]) {
         launch(["-demo"] + extra)

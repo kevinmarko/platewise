@@ -14,6 +14,9 @@ enum Theme {
     static let ring = Color(red: 0.05, green: 0.52, blue: 0.86)
     static let lime = Color(red: 0.643, green: 0.949, blue: 0.039)
     static let cardRadius: CGFloat = 16
+    /// The dark background and card, for a picture that leaves the app and must look the same everywhere.
+    static let pictureBackground = Color(red: 0.086, green: 0.09, blue: 0.118)
+    static let pictureCard = Color(red: 0.137, green: 0.141, blue: 0.18)
 
     /// For bars, lines and drawings, which sit on a card. Bright lime vanishes on white, so light mode deepens it.
     static func mark(_ a: Accent) -> Color { a == .lime ? Color("LimeInk") : plate(a) }

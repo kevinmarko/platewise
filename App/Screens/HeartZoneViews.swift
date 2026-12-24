@@ -45,7 +45,7 @@ struct HeartZonesSection: View {
                                  seconds: time.below, total: time.total, color: .secondary)
                 }
             } header: {
-                Text("Heart rate zones").font(.plate(.headline)).foregroundStyle(.primary)
+                Text("Heart Rate Zones").font(.plate(.headline)).foregroundStyle(.primary)
             } footer: {
                 Text("From \(spokenTime(time.total)) of readings on your Apple Watch. Zones are an estimate, based on a maximum heart rate of \(time.max).")
             }
