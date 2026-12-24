@@ -48,13 +48,25 @@ private struct EntryHeader: View {
     @Environment(AppModel.self) private var model
     @Environment(WatchServices.self) private var services
     let entry: SessionExercise
+    @State private var showingHow = false
     var body: some View {
         let list = model.active?.exercises ?? []
         HStack(spacing: 2) {
             arrow("chevron.left", "Previous exercise", -1, list.first?.id != entry.id)
-            Text(model.name(entry.exerciseId)).font(.headline).lineLimit(2).minimumScaleFactor(0.65).multilineTextAlignment(.center).frame(maxWidth: .infinity)
+            name
             arrow("chevron.right", "Next exercise", 1, list.last?.id != entry.id)
         }
+        .sheet(isPresented: $showingHow) { HowToView(exerciseId: entry.exerciseId) }
+    }
+    /// The name doubles as the way in to the steps.
+    private var name: some View {
+        Button { showingHow = true } label: {
+            Text(model.name(entry.exerciseId)).font(.headline).lineLimit(2).minimumScaleFactor(0.65).multilineTextAlignment(.center)
+                .frame(maxWidth: .infinity)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityHint("Shows how to do it")
     }
     private func arrow(_ icon: String, _ name: String, _ by: Int, _ on: Bool) -> some View {
         Button { services.move(by) } label: { Image(systemName: icon).frame(width: 28, height: 36).contentShape(Rectangle()) }

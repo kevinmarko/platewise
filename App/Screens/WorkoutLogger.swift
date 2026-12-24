@@ -187,7 +187,8 @@ struct WorkoutLogger: View {
         ScrollViewReader { proxy in
             List {
                 WorkoutBand(current: c, number: number(c.entry), count: session.exercises.count,
-                            onLoad: { sheet = .plates }, onList: { sheet = .list }) { menu(c) }
+                            onLoad: { sheet = .plates }, onList: { sheet = .list },
+                            onHowTo: { memory.select(c.entry.id, set: memory.setId); sheet = .cues }) { menu(c) }
                     .listRowInsets(EdgeInsets())
                     .listRowSeparator(.hidden)
                 if !roomy {
@@ -279,7 +280,7 @@ struct WorkoutLogger: View {
             Button { model.addWarmup(id); memory.select(id) } label: { Label("Add warm-up set", systemImage: "plus") }
             Button { memory.select(id); sheet = .note } label: { Label(c.entry.note == nil ? "Add note" : "Edit note", systemImage: "note.text") }
             if c.exercise != nil {
-                Button { memory.select(id); sheet = .cues } label: { Label("Form cues", systemImage: "info.circle") }
+                Button { memory.select(id); sheet = .cues } label: { Label("How to do it", systemImage: "info.circle") }
             }
             Button { togglePain(c.entry) } label: { Label(flagged ? "Remove pain flag" : "Flag pain", systemImage: "exclamationmark.triangle") }
             Button(role: .destructive) {

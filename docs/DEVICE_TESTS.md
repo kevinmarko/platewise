@@ -38,4 +38,10 @@ The simulator cannot test most of this. Use a routine with a short rest (30 seco
 29. With "Open on watch when I start a workout" off, starting on the iPhone must not open the Watch app. Turn it on and start: it opens.
 30. Delete everything on the iPhone. The Watch goes back to "Set up on your iPhone".
 
+## How to do each exercise
+31. Open any exercise. The figure moves through "Set up", "Move" and "Return" on its own. Pause, then step forward and back. Tap a step in the list below.
+32. Turn on Reduce Motion (Settings > Accessibility > Motion). Nothing plays by itself, and each step shows a still picture.
+33. During a workout, tap "How to" under the weight. Close it and check the set you were on has not changed.
+34. On the Watch, tap the exercise name during a workout. The figure and the steps appear, and the crown scrolls them.
+
 If something fails, note its number and what you saw.

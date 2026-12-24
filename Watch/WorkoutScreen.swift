@@ -24,6 +24,7 @@ private struct ControlsPage: View {
     let close: () -> Void
     @State private var askFinish = false
     @State private var askDiscard = false
+    @State private var howTo: HowToTarget?
 
     var body: some View {
         List {
@@ -39,6 +40,9 @@ private struct ControlsPage: View {
                 Button { if model.unloggedSets > 0 { askFinish = true } else { services.finish() } } label: { Label("Finish", systemImage: "checkmark") }
                     .disabled(model.loggedSets == 0)
             }
+            if let e = services.entry {
+                Section { Button { howTo = HowToTarget(id: e.exerciseId) } label: { Label("How to do it", systemImage: "play.circle") } }
+            }
             Section {
                 if services.undoStep != nil { Button { services.undo(); close() } label: { Label("Undo", systemImage: "arrow.uturn.backward") } }
                 if let e = services.entry {
@@ -48,6 +52,7 @@ private struct ControlsPage: View {
             }
             Section { Button(role: .destructive) { askDiscard = true } label: { Label("Discard workout", systemImage: "trash") } }
         }
+        .sheet(item: $howTo) { target in HowToView(exerciseId: target.id) }
         .confirmationDialog("Finish workout?", isPresented: $askFinish, titleVisibility: .visible) {
             Button("Finish") { services.finish() }
             Button("Keep going", role: .cancel) {}
@@ -58,6 +63,9 @@ private struct ControlsPage: View {
         } message: { Text("Nothing from this workout is kept.") }
     }
 }
+
+/// Which exercise the steps sheet is for.
+private struct HowToTarget: Identifiable { let id: String }
 
 private struct ExercisesPage: View {
     @Environment(AppModel.self) private var model

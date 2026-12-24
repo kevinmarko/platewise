@@ -41,6 +41,8 @@ final class ScreenshotTests: ScreenTestCase {
         attach("\(style)-22-library")
         tap(button(startingWith: "Barbell back squat"))
         attach("\(style)-23-exercise")
+        tap(button("Next step"))
+        attach("\(style)-23b-exercise-step")
         app.swipeUp()
         attach("\(style)-24-exercise-more")
 
