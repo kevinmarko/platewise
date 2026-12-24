@@ -89,8 +89,6 @@ jobs:
             -derivedDataPath "$RUNNER_TEMP/derived" \
             -resultBundlePath "$RUNNER_TEMP/out/Platewise.xcresult" \
             -parallel-testing-enabled NO \
-            -only-testing:PlatewiseUITests/ScreenshotTests/testNewSettingsLight \
-            -only-testing:PlatewiseUITests/ScreenshotTests/testNewSettingsLargeText \
             -retry-tests-on-failure -test-iterations 2 \
             CODE_SIGNING_ALLOWED=NO 2>&1 | tee "$RUNNER_TEMP/out/ui-tests.log" | { grep -E "Test Case|Test case|error:|\*\* " || true; }
 
