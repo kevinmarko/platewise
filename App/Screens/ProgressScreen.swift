@@ -15,6 +15,7 @@ struct ProgressScreen: View {
                     if model.sessions.isEmpty {
                         empty
                     } else {
+                        ProgressReviewSection()
                         ProgressVolumeSection(firstWeek: summary.firstWeek)
                         ProgressStrengthSection(lifts: summary.lifts)
                         ProgressWeeksSection(weeks: summary.weeks, goal: model.profile?.daysPerWeek ?? 3)
