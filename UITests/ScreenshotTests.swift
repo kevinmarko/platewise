@@ -232,6 +232,8 @@ final class ScreenshotTests: ScreenTestCase {
         expect(button("Continue"), "the health check")
         attach("\(style)-32-idea-health")
         for (i, answer) in ["No", "No", "Yes", "No", "No"].enumerated() {
+            // The last question starts under the Continue button, so bring it up first.
+            if i == 4 { app.swipeUp() }
             tap(app.segmentedControls.element(boundBy: i).buttons[answer])
         }
         tap(button("Continue"))
