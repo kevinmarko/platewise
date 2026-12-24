@@ -152,18 +152,22 @@ struct OnboardingView: View {
     private func option(_ title: String, _ detail: String, icon: String, color: Color, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             HStack(spacing: 12) {
-                Image(systemName: icon)
-                    .font(.title3)
-                    .foregroundStyle(Color.white)
-                    .frame(width: 44, height: 44)
-                    .background(color, in: RoundedRectangle(cornerRadius: 10))
+                if !typeSize.isAccessibilitySize {
+                    Image(systemName: icon)
+                        .font(.title3)
+                        .foregroundStyle(Color.white)
+                        .frame(width: 44, height: 44)
+                        .background(color, in: RoundedRectangle(cornerRadius: 10))
+                }
                 VStack(alignment: .leading, spacing: 2) {
                     Text(title).font(.headline).foregroundStyle(Color.primary)
                     Text(detail).font(.subheadline).foregroundStyle(Color.secondary)
                 }
                 .multilineTextAlignment(.leading)
                 Spacer(minLength: 0)
-                Image(systemName: "chevron.forward").foregroundStyle(.secondary)
+                if !typeSize.isAccessibilitySize {
+                    Image(systemName: "chevron.forward").foregroundStyle(.secondary)
+                }
             }
             .card()
             .contentShape(Rectangle())

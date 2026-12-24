@@ -24,6 +24,7 @@ struct WorkoutBand<Options: View>: View {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(model.name(current.entry.exerciseId))
                         .font(.plate(.title3))
+                        .fixedSize(horizontal: false, vertical: true)
                         .accessibilityAddTraits(.isHeader)
                     Text(position).font(.subheadline).foregroundStyle(.secondary)
                 }
