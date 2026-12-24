@@ -78,7 +78,11 @@ final class ScreenshotTests: ScreenTestCase {
 
     @MainActor private func heartZones(_ style: String, _ extra: [String]) {
         launch(["-demo"] + extra)
-        guard press(button("Settings")), reach(anything(containing: "Zone 5, very hard")) else { return }
+        guard press(button("Settings")) else { return }
+        let lastZone = anything(containing: "Zone 5, very hard")
+        // The list forgets rows that are off screen, so a hard swipe can jump over this one without ever finding it.
+        for _ in 0..<40 where !(lastZone.exists && lastZone.isHittable) { app.swipeUp(velocity: .slow) }
+        guard reach(lastZone) else { return }
         attach("\(style)-32-heart-zone-settings")
     }
 

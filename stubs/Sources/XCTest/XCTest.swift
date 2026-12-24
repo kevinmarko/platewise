@@ -38,8 +38,7 @@ public struct XCUIGestureVelocity: Sendable { public static let slow = XCUIGestu
     public func tap() {}
     public func typeText(_ text: String) {}
     public func swipeUp() {}
-    public func swipeDown(velocity: XCUIGestureVelocity) {}
-    public var frame: CGRect { fatalError() }
+    public func swipeUp(velocity: XCUIGestureVelocity) {}
 }
 @MainActor public final class XCUIApplication: XCUIElement {
     public override init() { super.init() }
