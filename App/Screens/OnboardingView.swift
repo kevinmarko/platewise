@@ -5,6 +5,7 @@ import PlatewiseKit
 struct OnboardingView: View {
     @Environment(AppModel.self) private var model
     @Environment(Router.self) private var router
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     @State private var step = 1
     /// Everything not asked here keeps a default and can be changed later.
@@ -123,7 +124,9 @@ struct OnboardingView: View {
     // MARK: Bottom
 
     private var bottomBar: some View {
-        HStack(spacing: 12) {
+        // Two buttons side by side break their words at the accessibility sizes.
+        let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 12)) : AnyLayout(HStackLayout(spacing: 12))
+        return layout {
             if step == 1 {
                 Button("Restore a backup") { restoring = true }.buttonStyle(.secondary)
             } else {

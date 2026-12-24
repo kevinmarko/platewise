@@ -72,6 +72,8 @@ struct ProgressBodySection: View {
             }
         }
         .chartYScale(domain: ProgressText.domain(model.bodyMetrics.map { shown($0) }))
+        // Room for the last date under the axis, which was cut to "…".
+        .chartXScale(range: .plotDimension(endPadding: 40))
         .frame(height: 160)
         .accessibilityLabel("Body weight over time, in \(model.unit == .lb ? "pounds" : "kilograms")")
     }

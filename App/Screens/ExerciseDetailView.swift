@@ -10,6 +10,7 @@ struct ExerciseDetailView: View {
 
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.scenePhase) private var scenePhase
     @State private var editing = false
     @State private var asking = false
     @State private var clock = HowToClock()
@@ -23,6 +24,11 @@ struct ExerciseDetailView: View {
             }
         }
         .navigationBarTitleDisplayMode(.inline)
+        // On the page, not the button: a list row "disappears" just by scrolling away.
+        .onDisappear { SpeechReader.shared.stop(id) }
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .background { SpeechReader.shared.stop(id) }
+        }
     }
 
     private func page(_ exercise: Exercise) -> some View {
@@ -38,6 +44,7 @@ struct ExerciseDetailView: View {
                 } else if MovementView.hasDrawing(exercise.id) {
                     MovementView(exerciseId: exercise.id)
                 }
+                ListenButton(id: exercise.id, lines: HowToSpeech.lines(name: exercise.name, guide: guide, template: template, cues: exercise.cues))
             }
             if let guide, let walkthrough { howTo(guide, walkthrough, playable: template != nil) }
             facts(exercise)
@@ -219,6 +226,29 @@ struct ExerciseDetailView: View {
         case .bodyweight: "Bodyweight, plus any added weight"
         case .single: "One weight"
         }
+    }
+}
+
+/// Reads the how-to aloud, or stops. Left out with VoiceOver, which reads the page itself and would talk over it.
+private struct ListenButton: View {
+    let id: String
+    let lines: [String]
+    @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
+
+    var body: some View {
+        if !voiceOver && !lines.isEmpty { button }
+    }
+    private var button: some View {
+        let reading = SpeechReader.shared.reading == id
+        return Button {
+            if reading { SpeechReader.shared.stop(id) } else { SpeechReader.shared.read(id, lines: lines) }
+        } label: {
+            Label(reading ? "Stop" : "Listen", systemImage: reading ? "stop.fill" : "speaker.wave.2.fill")
+                .font(.headline)
+                .frame(maxWidth: .infinity, minHeight: 44)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.borderless)
     }
 }
 

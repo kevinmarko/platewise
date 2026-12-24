@@ -7,6 +7,7 @@ struct HistoryCalendar: View {
     let byDay: [Date: [HistorySummary.Row]]
     let open: ([HistorySummary.Row]) -> Void
     @Environment(\.plateAccent) private var accent
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     private struct Cell: Identifiable {
         let id: Int
@@ -35,19 +36,37 @@ struct HistoryCalendar: View {
         }
     }
 
-    private var header: some View {
-        HStack {
-            arrow("chevron.left", "Previous month", -1)
-            Spacer()
-            Text(HistoryText.month(month))
-                .font(.plate(.headline))
-                .multilineTextAlignment(.center)
-                .accessibilityAddTraits(.isHeader)
-            Spacer()
-            arrow("chevron.right", "Next month", 1)
-                .disabled(isCurrentMonth)
+    @ViewBuilder private var header: some View {
+        if typeSize.isAccessibilitySize {
+            // Between the arrows the month broke mid-word, so it gets the whole width.
+            VStack(spacing: 0) {
+                title
+                HStack {
+                    previousArrow
+                    Spacer()
+                    nextArrow
+                }
+            }
+        } else {
+            HStack {
+                previousArrow
+                Spacer()
+                title
+                Spacer()
+                nextArrow
+            }
         }
     }
+    private var title: some View {
+        Text(HistoryText.month(month))
+            .font(.plate(.headline))
+            .multilineTextAlignment(.center)
+            .lineLimit(2)
+            .minimumScaleFactor(0.7)
+            .accessibilityAddTraits(.isHeader)
+    }
+    private var previousArrow: some View { arrow("chevron.left", "Previous month", -1) }
+    private var nextArrow: some View { arrow("chevron.right", "Next month", 1).disabled(isCurrentMonth) }
     private func arrow(_ icon: String, _ label: String, _ step: Int) -> some View {
         Button {
             if let next = calendar.date(byAdding: .month, value: step, to: month) { month = next }

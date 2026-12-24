@@ -82,7 +82,10 @@ private struct RestAlert: ViewModifier {
         // Coming back long after the end is not news.
         guard !Task.isCancelled, nowMs() - endsAt < 1500 else { return }
         rang += 1
-        if model.profile?.sound == true { AudioServicesPlaySystemSound(1057) }
+        if model.profile?.sound == true {
+            SpeechReader.shared.makeRoom()
+            AudioServicesPlaySystemSound(1057)
+        }
     }
 }
 
