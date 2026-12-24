@@ -103,6 +103,7 @@ struct TodayView: View {
             if let subtitle { Text(subtitle).font(.subheadline) }
             hero(list)
             startButton
+            WarmUpButton(day: day)
         }
     }
 

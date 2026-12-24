@@ -85,6 +85,7 @@ struct WorkoutSummaryView: View {
                 Button("Share this workout", systemImage: "square.and.arrow.up") { sharing = true }
                     .buttonStyle(.secondary)
                     .padding([.horizontal, .top], 16)
+                CoolDownButton(session: session)
                 notes
                 SummaryComparison(session: session)
             }
