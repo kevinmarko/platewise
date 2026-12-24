@@ -204,6 +204,8 @@ private struct ProgressMeasurementChart: View {
         // Room for the last date under the axis.
         .chartXScale(range: .plotDimension(endPadding: 40))
         .frame(height: 160)
+        // Axis dates larger than this are cut off to a letter or two. The history below says each one in full.
+        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
         .accessibilityLabel("\(kind.label) over time, in \(BodyMeasurements.unitName(kind, unit, spoken: true))")
     }
 }

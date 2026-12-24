@@ -46,8 +46,9 @@ class ScreenTestCase: XCTestCase {
     @MainActor func reach(_ element: XCUIElement, file: StaticString = #filePath, line: UInt = #line) -> Bool {
         _ = element.waitForExistence(timeout: 5)
         var swipes = 0
-        while !(element.exists && element.isHittable) && swipes < 12 {
-            app.swipeUp()
+        while !(element.exists && element.isHittable) && swipes < 20 {
+            // A hard swipe can carry a row right past the screen. Once it is above, come back down gently.
+            if element.exists && element.frame.maxY < app.frame.midY { app.swipeDown(velocity: .slow) } else { app.swipeUp() }
             swipes += 1
         }
         if element.exists && element.isHittable { return true }

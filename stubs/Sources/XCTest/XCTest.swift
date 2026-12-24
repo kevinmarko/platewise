@@ -19,6 +19,8 @@ public func XCTAssertTrue(_ expression: @autoclosure () throws -> Bool, _ messag
     public func element(boundBy index: Int) -> XCUIElement { fatalError() }
     public func matching(_ predicate: NSPredicate) -> XCUIElementQuery { fatalError() }
 }
+public struct XCUIGestureVelocity: Sendable { public static let slow = XCUIGestureVelocity(), fast = XCUIGestureVelocity(), `default` = XCUIGestureVelocity() }
+
 @MainActor public class XCUIElement: NSObject {
     public enum ElementType: UInt { case any = 0 }
     public var exists: Bool { false }
@@ -36,6 +38,8 @@ public func XCTAssertTrue(_ expression: @autoclosure () throws -> Bool, _ messag
     public func tap() {}
     public func typeText(_ text: String) {}
     public func swipeUp() {}
+    public func swipeDown(velocity: XCUIGestureVelocity) {}
+    public var frame: CGRect { fatalError() }
 }
 @MainActor public final class XCUIApplication: XCUIElement {
     public override init() { super.init() }

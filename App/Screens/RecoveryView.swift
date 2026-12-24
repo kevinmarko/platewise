@@ -147,12 +147,19 @@ struct RecoveryView: View {
 private struct RecoveryRow: View {
     let item: MuscleRecovery
     let history: String
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            ViewThatFits(in: .horizontal) {
-                HStack { name; Spacer(); status }
-                VStack(alignment: .leading) { name; status }
+            // At the largest sizes the two cannot share a line without words breaking apart.
+            if typeSize.isAccessibilitySize {
+                name
+                status
+            } else {
+                ViewThatFits(in: .horizontal) {
+                    HStack { name; Spacer(); status }
+                    VStack(alignment: .leading) { name; status }
+                }
             }
             Text(history).font(.footnote).foregroundStyle(.secondary)
         }
