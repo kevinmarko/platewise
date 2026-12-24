@@ -27,9 +27,11 @@ struct TodayView: View {
     var body: some View {
         NavigationStack {
             ScrollView {
+                // Worked out once: each planned exercise reads through history for its suggestion.
+                let list = items
                 VStack(alignment: .leading, spacing: 24) {
-                    hero
-                    details
+                    hero(list)
+                    details(list)
                 }
                 .padding(16)
             }
@@ -96,9 +98,8 @@ struct TodayView: View {
 
     // MARK: The next workout
 
-    private var hero: some View {
-        let list = items
-        return VStack(alignment: .leading, spacing: 12) {
+    private func hero(_ list: [TodayItem]) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
             Text(title).font(.plate(.title)).accessibilityAddTraits(.isHeader)
             if let subtitle { Text(subtitle).font(.subheadline).foregroundStyle(.secondary) }
             if model.active == nil { TodayPlacePicker() }
@@ -155,13 +156,13 @@ struct TodayView: View {
 
     // MARK: Below the first card
 
-    private var details: some View {
+    private func details(_ list: [TodayItem]) -> some View {
         VStack(alignment: .leading, spacing: 24) {
             if refer { referSection }
             if !refer && model.todayRoutine == nil { noRoutine }
             emptyDay
             TodayLighterWeek()
-            exerciseList
+            exerciseList(list)
             otherStarts
             TodayWeek()
             TrainingDayLine()
@@ -204,8 +205,7 @@ struct TodayView: View {
         }
     }
 
-    @ViewBuilder private var exerciseList: some View {
-        let list = items
+    @ViewBuilder private func exerciseList(_ list: [TodayItem]) -> some View {
         if !list.isEmpty {
             VStack(alignment: .leading, spacing: 8) {
                 SectionTitle(text: model.active != nil ? "In This Workout" : "Exercises")

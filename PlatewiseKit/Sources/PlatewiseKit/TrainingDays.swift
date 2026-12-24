@@ -102,7 +102,9 @@ public extension AppModel {
     /// The line on Today; nil during a workout or when no days are picked.
     func nextTrainingDayLine(now: Date = Date(), calendar: Calendar = .current) -> String? {
         guard active == nil else { return nil }
-        let trained = sessions.contains { calendar.isDate($0.startedAt.date, inSameDayAs: now) }
+        // Newest first, so only today's need looking at.
+        let today = calendar.startOfDay(for: now).ms
+        let trained = sessions.prefix { $0.startedAt >= today }.contains { calendar.isDate($0.startedAt.date, inSameDayAs: now) }
         return TrainingDays.nextDayLine(profile?.trainingDays, now: now, trainedToday: trained, calendar: calendar)
     }
 }

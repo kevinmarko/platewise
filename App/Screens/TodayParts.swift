@@ -91,8 +91,14 @@ struct TodayWeek: View {
         }
     }
 
+    /// History is newest first, so this stops at Monday instead of reading all of it.
+    private var thisWeek: ArraySlice<Session> {
+        let monday = weekStart(nowMs())
+        return model.sessions.prefix { $0.startedAt >= monday }
+    }
+
     private func trained(_ date: Date) -> Bool {
-        model.sessions.contains { Calendar.current.isDate($0.startedAt.date, inSameDayAs: date) }
+        thisWeek.contains { Calendar.current.isDate($0.startedAt.date, inSameDayAs: date) }
     }
 
     private func cell(_ date: Date) -> some View {
@@ -113,8 +119,7 @@ struct TodayWeek: View {
     }
 
     private var summary: String {
-        let monday = weekStart(nowMs())
-        let n = model.sessions.filter { $0.startedAt >= monday }.count
+        let n = thisWeek.count
         let target = model.profile?.daysPerWeek ?? 3
         return n <= target ? "You worked out \(n) of \(target) times this week." : "You worked out \(n) times this week. You planned \(target)."
     }

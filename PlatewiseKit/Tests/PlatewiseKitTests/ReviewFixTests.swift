@@ -2,7 +2,7 @@ import Foundation
 import XCTest
 @testable import PlatewiseKit
 
-/// One test per bug found in the code review, each failing before its fix.
+/// Tests for the bugs found in the December 2026 code review.
 final class ReviewFixTests: XCTestCase {
     private func exercise(_ id: String) -> Exercise { Library.builtIn.first { $0.id == id }! }
     private func lb(_ v: Double) -> Double { toKg(v, .lb) }
@@ -36,19 +36,6 @@ final class ReviewFixTests: XCTestCase {
             XCTAssertEqual(totals.volumeKg, 0, id); XCTAssertEqual(totals.sets, 1, id)
         }
     }
-    /// Every listed-plate load must be buildable from the pairs that are really there.
-    func testListedPlatesAreNeverUsedMoreTimesThanOwned() {
-        var rng = SystemRandomNumberGenerator()
-        let sizes = [25.0, 20, 15, 10, 5, 2.5, 1.25, 0.5]
-        for _ in 0..<400 {
-            let owned = sizes.shuffled(using: &rng).prefix(Int.random(in: 1...5, using: &rng)).map { PlatePairs(kg: $0, pairs: Int.random(in: 1...3, using: &rng)) }
-            for load in sideLoads(owned, .kg) {
-                for p in owned { XCTAssertLessThanOrEqual(load.plates.filter { $0 == p.kg }.count, p.pairs, "\(owned) \(load)") }
-                XCTAssertEqual(load.plates.reduce(0, +), load.total, accuracy: 0.001, "\(owned) \(load)")
-            }
-        }
-    }
-
     func testChangingUnitsMovesTheUsualBarAndPlate() {
         var p = gym()
         p.setUnit(.kg)

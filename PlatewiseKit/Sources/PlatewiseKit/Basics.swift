@@ -33,7 +33,10 @@ public func numText(_ v: Double) -> String {
     guard v.isFinite, abs(v) < 1e12 else { return "0" }
     let r = jsRound(v * 100) / 100
     if r == r.rounded() { return String(Int(r)) }
-    return String(format: "%.2f", r).replacingOccurrences(of: "0+$", with: "", options: .regularExpression)
+    // Trimmed by hand: a regular expression here was slow on screens that format thousands of weights.
+    var s = String(format: "%.2f", r)
+    while s.hasSuffix("0") { s.removeLast() }
+    return s
 }
 public func weightText(_ kg: Double, _ unit: WeightUnit) -> String { "\(numText(fromKg(kg, unit))) \(unit.rawValue)" }
 public enum SnapMode: Sendable { case nearest, down, up }

@@ -392,9 +392,10 @@ public final class AppModel {
     public func exportCSV() -> Data {
         let u = unit; let f = ISO8601DateFormatter(); f.timeZone = .current
         var rows = ["Date,Workout,Exercise,Set,Type,Weight (\(u.rawValue)),Reps,Seconds,Reps in reserve,Pain,Note,Distance (\(Cardio.distanceUnit(nil, u).rawValue))"]
-        for s in sessions { for e in s.exercises { let timed = byId[e.exerciseId]?.measure == .seconds
+        for s in sessions { let date = f.string(from: s.startedAt.date)
+            for e in s.exercises { let timed = byId[e.exerciseId]?.measure == .seconds
             for (i, x) in e.sets.enumerated() where x.done {
-                let cells: [String] = [f.string(from: s.startedAt.date), CSV.field(s.name), CSV.field(name(e.exerciseId)), String(i + 1), x.type.rawValue, numText(fromKg(x.weightKg, u)), timed ? "" : String(x.reps), timed ? String(x.reps) : "", x.rir.map { String($0) } ?? "", x.pain == true ? "yes" : "", CSV.field(e.note ?? ""), x.distanceM.map { numText(Cardio.fromMeters($0, Cardio.distanceUnit(nil, u))) } ?? ""]
+                let cells: [String] = [date, CSV.field(s.name), CSV.field(name(e.exerciseId)), String(i + 1), x.type.rawValue, numText(fromKg(x.weightKg, u)), timed ? "" : String(x.reps), timed ? String(x.reps) : "", x.rir.map { String($0) } ?? "", x.pain == true ? "yes" : "", CSV.field(e.note ?? ""), x.distanceM.map { numText(Cardio.fromMeters($0, Cardio.distanceUnit(nil, u))) } ?? ""]
                 rows.append(cells.joined(separator: ","))
             } } }
         return Data(("\u{FEFF}" + rows.joined(separator: "\r\n") + "\r\n").utf8)

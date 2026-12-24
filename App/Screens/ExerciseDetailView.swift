@@ -148,7 +148,9 @@ struct ExerciseDetailView: View {
     }
 
     private func bests(_ exercise: Exercise) -> some View {
-        let records = Coach.currentBests(model.sessions, library: model.library).filter { $0.exerciseId == id }
+        // Only workouts with this exercise: this runs on every redraw, also when opened during a workout.
+        let mine = model.sessions.filter { s in s.exercises.contains { $0.exerciseId == id } }
+        let records = Coach.currentBests(mine, library: model.library).filter { $0.exerciseId == id }
         return Section("Your Best") {
             if records.isEmpty {
                 Text("Log a set and your best numbers show up here.").foregroundStyle(.secondary)
