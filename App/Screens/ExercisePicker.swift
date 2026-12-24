@@ -12,7 +12,7 @@ struct ExercisePicker: View {
     var multi: Bool
     let onPick: ([Exercise]) -> Void
 
-    init(title: String = "Add exercises", multi: Bool = true, onPick: @escaping ([Exercise]) -> Void) {
+    init(title: String = "Add Exercises", multi: Bool = true, onPick: @escaping ([Exercise]) -> Void) {
         self.title = title
         self.multi = multi
         self.onPick = onPick
@@ -44,7 +44,7 @@ struct ExercisePicker: View {
             .disabled(chosen.isEmpty)
             .padding(.horizontal, 16)
             .padding(.vertical, 8)
-            .background(Color(.systemBackground))
+            .background(Theme.background)
     }
 
     @ViewBuilder private func destination(_ route: PickerRoute) -> some View {
@@ -82,11 +82,12 @@ struct ExerciseBrowser: View {
     let onInfo: ((Exercise) -> Void)?
     let onCreate: (String) -> Void
 
-    init(selected: [String]? = nil, onTap: ((Exercise) -> Void)? = nil, onInfo: ((Exercise) -> Void)? = nil, onCreate: @escaping (String) -> Void) {
+    init(muscle: Muscle? = nil, selected: [String]? = nil, onTap: ((Exercise) -> Void)? = nil, onInfo: ((Exercise) -> Void)? = nil, onCreate: @escaping (String) -> Void) {
         self.selected = selected
         self.onTap = onTap
         self.onInfo = onInfo
         self.onCreate = onCreate
+        _muscle = State(initialValue: muscle)
     }
 
     @Environment(AppModel.self) private var model
@@ -105,23 +106,27 @@ struct ExerciseBrowser: View {
         let rest = recent.isEmpty ? results : results.filter { !recentIds.contains($0.id) }
         let places = self.places
         List {
-            if !recent.isEmpty {
-                Section("Recently used") {
-                    ForEach(recent) { row($0, place: places[$0.id]) }
+            Group {
+                if !recent.isEmpty {
+                    Section("Recently Used") {
+                        ForEach(recent) { row($0, place: places[$0.id]) }
+                    }
+                }
+                if !rest.isEmpty {
+                    Section(recent.isEmpty ? plural(results.count, "exercise") : "Other exercises") {
+                        ForEach(rest) { row($0, place: places[$0.id]) }
+                    }
+                }
+                Section {
+                    if results.isEmpty { nothing(trimmed) }
+                    Button { onCreate(trimmed) } label: {
+                        Label("Create Exercise", systemImage: "plus").frame(minHeight: 44)
+                    }
                 }
             }
-            if !rest.isEmpty {
-                Section(recent.isEmpty ? plural(results.count, "exercise") : "Other exercises") {
-                    ForEach(rest) { row($0, place: places[$0.id]) }
-                }
-            }
-            Section {
-                if results.isEmpty { nothing(trimmed) }
-                Button { onCreate(trimmed) } label: {
-                    Label("Create exercise", systemImage: "plus").frame(minHeight: 44)
-                }
-            }
+            .listRowBackground(Theme.card)
         }
+        .appScreen()
         .listStyle(.plain)
         .scrollDismissesKeyboard(.immediately)
         .safeAreaInset(edge: .top, spacing: 0) { filters }
@@ -155,7 +160,7 @@ struct ExerciseBrowser: View {
                 .frame(minHeight: 44)
         }
         .padding(.vertical, 6)
-        .background(Color(.systemBackground))
+        .background(Theme.background)
     }
 
     @ViewBuilder private func nothing(_ trimmed: String) -> some View {
@@ -163,7 +168,7 @@ struct ExerciseBrowser: View {
         // Matches hidden by a filter, so nobody creates an exercise they already have.
         if muscle != nil || ownedOnly {
             if !model.findExercises(query, muscle: nil, ownedOnly: false).isEmpty {
-                Button("Clear filters") { muscle = nil; ownedOnly = false }
+                Button("Clear Filters") { muscle = nil; ownedOnly = false }
             }
         }
     }
@@ -255,7 +260,7 @@ private struct ExerciseChip: View {
             .padding(.horizontal, 14)
             .frame(minHeight: 44)
             .foregroundStyle(on ? Theme.onAccent(accent) : Color.primary)
-            .background(on ? Theme.plate(accent) : Color(.secondarySystemFill), in: Capsule())
+            .background(on ? Theme.plate(accent) : Theme.field, in: Capsule())
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(on ? .isSelected : [])

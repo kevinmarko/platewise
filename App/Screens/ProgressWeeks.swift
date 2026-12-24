@@ -17,7 +17,7 @@ struct ProgressWeeksSection: View {
             }
             Text("Last 12 weeks. The dashed line is your weekly goal of \(goal).").font(.footnote).foregroundStyle(.secondary)
         } header: {
-            ProgressHeading(text: "Workouts per week")
+            ProgressHeading(text: "Workouts per Week")
         }
     }
 
@@ -25,7 +25,7 @@ struct ProgressWeeksSection: View {
         Chart {
             ForEach(weeks) { week in
                 BarMark(x: .value("Week", week.id), y: .value("Workouts", week.count), width: .fixed(14))
-                    .foregroundStyle(Theme.plate(accent))
+                    .foregroundStyle(Theme.mark(accent))
                     .accessibilityLabel("Week of \(ProgressText.shortDay(week.id))")
                     .accessibilityValue(plural(week.count, "workout"))
             }
@@ -57,7 +57,7 @@ struct ProgressRecordsSection: View {
                 }
             }
         } header: {
-            ProgressHeading(text: "Recent records")
+            ProgressHeading(text: "Recent Records")
         }
     }
 

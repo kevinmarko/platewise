@@ -53,28 +53,32 @@ struct WeightSuggestionsView: View {
 
     var body: some View {
         List {
-            Section {
-                Toggle("Suggest my next weight", isOn: suggest)
-            } header: {
-                Text("Platewise reads your log and fills in the next weight and reps. You can always change them.")
-                    .textCase(nil)
-            } footer: {
-                Text("Off: every set starts from what you did last time.")
-            }
-            Section("How it works") {
-                ForEach(Self.lessons) { (lesson: Lesson) in row(lesson) }
-            }
-            Section {
-                if let url = URL(string: "https://doi.org/10.1249/MSS.0000000000003897") {
-                    Link("DOI 10.1249/MSS.0000000000003897", destination: url)
+            Group {
+                Section {
+                    Toggle("Suggest my next weight", isOn: suggest)
+                } header: {
+                    Text("Platewise reads your log and fills in the next weight and reps. You can always change them.")
+                        .textCase(nil)
+                } footer: {
+                    Text("Off: every set starts from what you did last time.")
                 }
-            } header: {
-                Text("Source")
-            } footer: {
-                Text("\(Self.acsm). These are written rules, not medical advice. If something hurts, stop and see a professional.")
+                Section("How It Works") {
+                    ForEach(Self.lessons) { (lesson: Lesson) in row(lesson) }
+                }
+                Section {
+                    if let url = URL(string: "https://doi.org/10.1249/MSS.0000000000003897") {
+                        Link("DOI 10.1249/MSS.0000000000003897", destination: url)
+                    }
+                } header: {
+                    Text("Source")
+                } footer: {
+                    Text("\(Self.acsm). These are written rules, not medical advice. If something hurts, stop and see a professional.")
+                }
             }
+            .listRowBackground(Theme.card)
         }
-        .navigationTitle("Weight suggestions")
+        .appScreen()
+        .navigationTitle("Weight Suggestions")
         .navigationBarTitleDisplayMode(.inline)
     }
 

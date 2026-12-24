@@ -144,7 +144,7 @@ final class PhoneServices {
         Task { await saveToHealth() }
     }
     private func receive(_ s: Session) -> Bool {
-        // Sent before the Watch heard of "Delete everything": taken note of, not stored.
+        // Sent before the Watch heard of "Delete Everything": taken note of, not stored.
         if let wipedAt, s.startedAt <= wipedAt { return true }
         // False when it was already here, which is fine. If it is still in progress here, the live link finishes it first and the Watch sends it again.
         if model.receive(s), let stored = model.session(s.id) { finished(stored) }

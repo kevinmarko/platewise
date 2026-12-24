@@ -39,7 +39,7 @@ struct WorkoutView: View {
             WorkoutLogger(session: session, onMinimise: close, onFinish: { showFinish = true })
                 .id(session.id)
         } else {
-            Color(.systemBackground).onAppear { close() }
+            Theme.background.onAppear { close() }
         }
     }
 

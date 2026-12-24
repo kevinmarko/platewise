@@ -19,8 +19,8 @@ private struct ArtColors {
         case .gap: gap
         case .steel: Theme.steel
         case .dark: grey((70, 70, 80), (170, 170, 182))
-        case .plate: Theme.plate(accent)
-        case .plateSoft: Theme.plate(accent).opacity(0.25)
+        case .plate: Theme.mark(accent)
+        case .plateSoft: Theme.mark(accent).opacity(0.25)
         case .pad: grey((48, 48, 56), (95, 95, 108))
         case .floor: grey((205, 205, 212), (70, 70, 76))
         case .cable: grey((110, 110, 120), (150, 150, 162))
@@ -70,7 +70,7 @@ private struct FigureCanvas: View {
     let template: MovementTemplate
     let pose: MovementPose
     let box: FigureBox
-    var gap: Color = Color(.secondarySystemGroupedBackground)
+    var gap: Color = Theme.card
     @Environment(\.colorScheme) private var scheme
     @Environment(\.plateAccent) private var accent
 
@@ -86,12 +86,13 @@ private struct FigureCanvas: View {
 /// The exercise drawn as a looping figure. Draws nothing when there is no drawing for it.
 struct MovementView: View {
     let exerciseId: String
+    var height: CGFloat = 210
 
     static func hasDrawing(_ exerciseId: String) -> Bool { MovementLibrary.shared.template(for: exerciseId) != nil }
 
     var body: some View {
         if let template = MovementLibrary.shared.template(for: exerciseId) {
-            MovementLoop(exerciseId: exerciseId, template: template, box: MovementSolver.bounds(template))
+            MovementLoop(exerciseId: exerciseId, template: template, box: MovementSolver.bounds(template), height: height)
                 .id(exerciseId)
         }
     }
@@ -101,6 +102,7 @@ private struct MovementLoop: View {
     let exerciseId: String
     let template: MovementTemplate
     let box: FigureBox
+    let height: CGFloat
     @Environment(AppModel.self) private var model
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var visible = false
@@ -110,7 +112,7 @@ private struct MovementLoop: View {
             if reduceMotion { still } else { moving }
         }
         .frame(maxWidth: .infinity)
-        .frame(height: 210)
+        .frame(height: height)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(spoken)
         .accessibilityAddTraits(.isImage)
@@ -152,12 +154,12 @@ struct MovementThumbnail: View {
     var body: some View {
         Group {
             if let template = MovementLibrary.shared.template(for: exerciseId), let pose = MovementSolver.stillPoses(template).last {
-                FigureCanvas(template: template, pose: pose, box: box(template, pose), gap: Color(.systemBackground))
+                FigureCanvas(template: template, pose: pose, box: box(template, pose), gap: Theme.card)
             } else {
                 Color.clear
             }
         }
-        .frame(width: 48, height: 44)
+        .frame(width: 56, height: 52)
         .accessibilityHidden(true)
     }
 
@@ -212,7 +214,7 @@ private struct BodyCanvas: View {
     @Environment(\.plateAccent) private var accent
 
     var body: some View {
-        let colors = ArtColors(dark: scheme == .dark, accent: accent, gap: Color(.secondarySystemGroupedBackground))
+        let colors = ArtColors(dark: scheme == .dark, accent: accent, gap: Theme.card)
         Canvas { context, size in
             draw(context, size, colors)
         }
@@ -227,7 +229,7 @@ private struct BodyCanvas: View {
         for part in MuscleDrawing.silhouette {
             context.fill(path(part), with: .color(colors.bodyBase))
         }
-        let strong = Theme.plate(accent)
+        let strong = Theme.mark(accent)
         for region in MuscleDrawing.regions(isFront: isFront) {
             for points in region.polygons {
                 let shape = path(points)

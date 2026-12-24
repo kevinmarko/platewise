@@ -27,34 +27,38 @@ struct ExerciseDetailView: View {
     private func page(_ exercise: Exercise) -> some View {
         let history = self.history
         return List {
-            Section {
-                Text(exercise.name).font(.plate(.title2)).accessibilityAddTraits(.isHeader)
-                if MovementView.hasDrawing(exercise.id) { MovementView(exerciseId: exercise.id) }
-            }
-            facts(exercise)
-            if !exercise.cues.isEmpty {
-                Section("Cues") {
-                    ForEach(Array(exercise.cues.enumerated()), id: \.offset) { item in Text(item.element) }
+            Group {
+                Section {
+                    Text(exercise.name).font(.plate(.title2)).accessibilityAddTraits(.isHeader)
+                    if MovementView.hasDrawing(exercise.id) { MovementView(exerciseId: exercise.id) }
                 }
-            }
-            bests(exercise)
-            ExerciseTrend(exercise: exercise, history: history)
-            if !history.isEmpty {
-                Section("Last workouts") {
-                    ForEach(history.prefix(5)) { item in
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(dayText(item.at)).font(.headline)
-                            Text(item.sets.map { setText($0, exercise) }.joined(separator: "; "))
-                                .font(.subheadline)
-                                .foregroundStyle(.secondary)
-                        }
-                        .accessibilityElement(children: .combine)
+                facts(exercise)
+                if !exercise.cues.isEmpty {
+                    Section("Cues") {
+                        ForEach(Array(exercise.cues.enumerated()), id: \.offset) { item in Text(item.element) }
                     }
                 }
+                bests(exercise)
+                ExerciseTrend(exercise: exercise, history: history)
+                if !history.isEmpty {
+                    Section("Last Workouts") {
+                        ForEach(history.prefix(5)) { item in
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(dayText(item.at)).font(.headline)
+                                Text(item.sets.map { setText($0, exercise) }.joined(separator: "; "))
+                                    .font(.subheadline)
+                                    .foregroundStyle(.secondary)
+                            }
+                            .accessibilityElement(children: .combine)
+                        }
+                    }
+                }
+                similar(exercise)
+                if exercise.custom == true { own(exercise) }
             }
-            similar(exercise)
-            if exercise.custom == true { own(exercise) }
+            .listRowBackground(Theme.card)
         }
+        .appScreen()
         .toolbar {
             if exercise.custom == true {
                 ToolbarItem(placement: .primaryAction) { Button("Edit") { editing = true } }
@@ -98,7 +102,7 @@ struct ExerciseDetailView: View {
 
     private func bests(_ exercise: Exercise) -> some View {
         let records = Coach.currentBests(model.sessions, library: model.library).filter { $0.exerciseId == id }
-        return Section("Your best") {
+        return Section("Your Best") {
             if records.isEmpty {
                 Text("Log a set and your best numbers show up here.").foregroundStyle(.secondary)
             }
@@ -144,7 +148,7 @@ struct ExerciseDetailView: View {
         if let profile = model.profile {
             let options = Coach.substitutes(for: exercise, library: model.library, profile: profile)
             if !options.isEmpty {
-                Section("Similar exercises") {
+                Section("Similar Exercises") {
                     ForEach(options, id: \.exercise.id) { option in
                         NavigationLink {
                             ExerciseDetailView(id: option.exercise.id)
@@ -166,9 +170,9 @@ struct ExerciseDetailView: View {
                 Text("You can\u{2019}t delete this one because it is in your routines or your workout log. Deleting it would leave gaps there.")
                     .foregroundStyle(.secondary)
             } else {
-                Button("Delete exercise", role: .destructive) { asking = true }
+                Button("Delete Exercise", role: .destructive) { asking = true }
                     .confirmationDialog("Delete \(exercise.name)?", isPresented: $asking, titleVisibility: .visible) {
-                        Button("Delete exercise", role: .destructive) {
+                        Button("Delete Exercise", role: .destructive) {
                             if model.deleteCustomExercise(id) { dismiss() }
                         }
                     }
@@ -236,9 +240,9 @@ private struct ExerciseTrend: View {
                 if data.count > 1 {
                     Chart(data) { point in
                         LineMark(x: .value("Date", point.date), y: .value(what, point.value))
-                            .foregroundStyle(Theme.plate(accent))
+                            .foregroundStyle(Theme.mark(accent))
                         PointMark(x: .value("Date", point.date), y: .value(what, point.value))
-                            .foregroundStyle(Theme.plate(accent))
+                            .foregroundStyle(Theme.mark(accent))
                     }
                     .chartYScale(domain: .automatic(includesZero: false))
                     .frame(height: 180)

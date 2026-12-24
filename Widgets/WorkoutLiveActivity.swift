@@ -137,11 +137,12 @@ private struct RestControls: View {
     private func label(_ text: String) -> some View { Text(text).font(.subheadline.weight(.semibold)).frame(maxWidth: .infinity) }
 }
 
-private func numberFont(_ style: Font.TextStyle) -> Font { .system(style, design: .default).weight(.heavy).width(.expanded) }
+private func numberFont(_ style: Font.TextStyle) -> Font { .system(style, design: .default).weight(.bold) }
 
 /// Theme.plate from the app, brightened: the Dynamic Island is always black and Theme is not part of this target.
 private func plateColor(_ raw: String) -> Color {
-    switch Accent(rawValue: raw) ?? .red {
+    switch Accent(rawValue: raw) ?? .lime {
+    case .lime: Color(red: 0.643, green: 0.949, blue: 0.039)
     case .red: Color(red: 0.90, green: 0.20, blue: 0.28)
     case .blue: Color(red: 0.30, green: 0.55, blue: 0.95)
     case .green: Color(red: 0.16, green: 0.65, blue: 0.40)

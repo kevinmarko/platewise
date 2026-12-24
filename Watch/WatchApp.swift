@@ -33,7 +33,7 @@ struct WatchRoot: View {
     @Environment(\.scenePhase) private var phase
 
     var body: some View {
-        let accent = model.profile?.accent ?? .red
+        let accent = model.profile?.accent ?? .lime
         content
             .tint(WatchTheme.plate(accent))
             .environment(\.plateAccent, accent)

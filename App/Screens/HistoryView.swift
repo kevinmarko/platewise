@@ -25,7 +25,7 @@ struct HistoryView: View {
     }
     private var empty: some View {
         ContentUnavailableView {
-            Label("No workouts yet", systemImage: "calendar")
+            Label("No Workouts Yet", systemImage: "calendar")
         } description: {
             Text("After your first workout, its day is marked on a calendar here and every set is listed below.")
         } actions: {
@@ -35,18 +35,23 @@ struct HistoryView: View {
     }
     private var list: some View {
         List {
-            HistoryCalendar(month: $month, byDay: summary.byDay, open: open)
-                .listRowSeparator(.hidden)
-            ForEach(summary.months) { group in
-                Section {
-                    ForEach(group.rows) { row in
-                        NavigationLink(value: HistoryRoute(id: row.id)) { HistoryRow(row: row) }
+            Group {
+                HistoryCalendar(month: $month, byDay: summary.byDay, open: open)
+                    .listRowSeparator(.hidden)
+                HistoryMonthStats(month: month, rows: summary.months.first { $0.id == month }?.rows ?? [])
+                ForEach(summary.months) { group in
+                    Section {
+                        ForEach(group.rows) { row in
+                            NavigationLink(value: HistoryRoute(id: row.id)) { HistoryRow(row: row) }
+                        }
+                    } header: {
+                        Text(HistoryText.month(group.id)).font(.plate(.headline)).foregroundStyle(Color.primary)
                     }
-                } header: {
-                    Text(HistoryText.month(group.id)).font(.plate(.headline)).foregroundStyle(Color.primary)
                 }
             }
+            .listRowBackground(Theme.card)
         }
+        .appScreen()
         .listStyle(.insetGrouped)
         .confirmationDialog("Which workout?", isPresented: $choosing, titleVisibility: .visible) {
             ForEach(choices) { row in
@@ -62,6 +67,45 @@ struct HistoryView: View {
         } else {
             choices = rows
             choosing = true
+        }
+    }
+}
+
+/// The shown month as two big numbers, each said again as a sentence.
+private struct HistoryMonthStats: View {
+    let month: Date
+    let rows: [HistorySummary.Row]
+    @Environment(\.plateAccent) private var accent
+
+    private var name: String { month.formatted(.dateTime.month(.wide)) }
+
+    var body: some View {
+        if rows.isEmpty {
+            Text("No workouts in \(name).").foregroundStyle(.secondary)
+        } else {
+            let minutes = rows.reduce(0) { $0 + $1.minutes }
+            VStack(alignment: .leading, spacing: 8) {
+                ViewThatFits(in: .horizontal) {
+                    HStack(alignment: .top, spacing: 32) { stats(minutes) }
+                    VStack(alignment: .leading, spacing: 8) { stats(minutes) }
+                }
+                Text("You worked out \(rows.count == 1 ? "once" : "\(rows.count) times") in \(name).")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+            }
+            .padding(.vertical, 4)
+            .accessibilityElement(children: .combine)
+        }
+    }
+
+    @ViewBuilder private func stats(_ minutes: Int) -> some View {
+        stat("Workouts", rows.count, Theme.mark(accent))
+        stat("Minutes", minutes, Theme.ring)
+    }
+    private func stat(_ title: String, _ value: Int, _ color: Color) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text(title).font(.subheadline.weight(.semibold))
+            Text(value.formatted()).font(.plate(.largeTitle)).monospacedDigit().foregroundStyle(color).fixedSize()
         }
     }
 }

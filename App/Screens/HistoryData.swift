@@ -73,6 +73,7 @@ struct HistorySummary {
         let detail: String
         let records: Int
         let watch: Bool
+        let minutes: Int
     }
     struct Month: Identifiable {
         let id: Date
@@ -92,7 +93,7 @@ struct HistorySummary {
             let sets = model.totals(s).sets
             let row = Row(id: s.id, name: s.name, startedAt: s.startedAt,
                           detail: "\(HistoryText.duration(HistoryText.minutes(s))), \(plural(sets, "set"))",
-                          records: counts[s.id] ?? 0, watch: s.source == "watch")
+                          records: counts[s.id] ?? 0, watch: s.source == "watch", minutes: HistoryText.minutes(s))
             let date = s.startedAt.date
             byDay[calendar.startOfDay(for: date), default: []].append(row)
             let month = calendar.dateInterval(of: .month, for: date)?.start ?? calendar.startOfDay(for: date)

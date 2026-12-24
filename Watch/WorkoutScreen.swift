@@ -46,15 +46,15 @@ private struct ControlsPage: View {
                     if WorkoutLogic.currentSet(e) != nil { Button { services.skipSet(); close() } label: { Label("Skip this set", systemImage: "forward.end") } }
                 }
             }
-            Section { Button(role: .destructive) { askDiscard = true } label: { Label("Discard workout", systemImage: "trash") } }
+            Section { Button(role: .destructive) { askDiscard = true } label: { Label("Discard Workout", systemImage: "trash") } }
         }
         .confirmationDialog("Finish workout?", isPresented: $askFinish, titleVisibility: .visible) {
             Button("Finish") { services.finish() }
-            Button("Keep going", role: .cancel) {}
+            Button("Keep Going", role: .cancel) {}
         } message: { Text("\(plural(model.unloggedSets, "set")) not logged will be left out.") }
         .confirmationDialog("Discard workout?", isPresented: $askDiscard, titleVisibility: .visible) {
             Button("Discard", role: .destructive) { services.discard() }
-            Button("Keep going", role: .cancel) {}
+            Button("Keep Going", role: .cancel) {}
         } message: { Text("Nothing from this workout is kept.") }
     }
 }
@@ -71,7 +71,7 @@ private struct ExercisesPage: View {
             ForEach(active.exercises) { e in
                 Button { services.shownEntry = e.id; close() } label: { row(e) }
             }
-            Button { adding = true } label: { Label("Add exercise", systemImage: "plus") }
+            Button { adding = true } label: { Label("Add Exercise", systemImage: "plus") }
         }
         .sheet(isPresented: $adding) { ExercisePicker { adding = false; close() } }
     }

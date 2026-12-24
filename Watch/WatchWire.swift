@@ -7,7 +7,7 @@ enum WatchWire {
     // iPhone to Watch
     static let payload = "payload"      // application context or file: compressed WatchPayload
     static let received = "received"    // user info: id of a workout the iPhone has saved
-    static let wipe = "wipe"            // with every payload, or alone: when "Delete everything" was last used
+    static let wipe = "wipe"            // with every payload, or alone: when "Delete Everything" was last used
     // Watch to iPhone
     static let session = "session"      // user info: compressed Session, with its id under "id"
     static let id = "id"

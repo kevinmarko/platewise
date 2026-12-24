@@ -24,9 +24,9 @@ struct RoutinesView: View {
                     ToolbarItem(placement: .primaryAction) {
                         Menu {
                             Button { create() } label: { Label("Empty routine", systemImage: "plus") }
-                            Button { showPaste = true } label: { Label("Type or paste a routine", systemImage: "doc.on.clipboard") }
+                            Button { showPaste = true } label: { Label("Type or Paste a Routine", systemImage: "doc.on.clipboard") }
                         } label: { Image(systemName: "plus") }
-                            .accessibilityLabel("New routine")
+                            .accessibilityLabel("New Routine")
                     }
                 }
                 .navigationDestination(for: RoutinesRoute.self) { route in destination(route) }
@@ -63,14 +63,14 @@ struct RoutinesView: View {
             VStack(spacing: 16) {
                 BarbellView(weightKg: toKg(135, .lb), barKg: toKg(45, .lb), unit: .lb)
                     .accessibilityHidden(true)
-                Text("No routines yet").font(.plate(.title2))
+                Text("No Routines Yet").font(.plate(.title2))
                 Text("Pick your exercises, then start them from here or from Today.")
                     .foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)
-                Button("New routine") { create() }.buttonStyle(.primary)
-                Button("Type or paste a routine") { showPaste = true }.buttonStyle(.secondary)
-                Button("Start from a ready-made routine") { showReadyMade = true }.buttonStyle(.secondary)
-                Button("Exercise library") { path.append(.library) }.frame(minHeight: 44)
+                Button("New Routine") { create() }.buttonStyle(.primary)
+                Button("Type or Paste a Routine") { showPaste = true }.buttonStyle(.secondary)
+                Button("Start From a Ready-Made Routine") { showReadyMade = true }.buttonStyle(.secondary)
+                Button("Exercise Library") { path.append(.library) }.frame(minHeight: 44)
             }
             .padding(24)
         }
@@ -83,27 +83,31 @@ struct RoutinesView: View {
 
     private var list: some View {
         List {
-            ForEach(ordered) { routine in
-                Section {
-                    ForEach(routine.days) { day in
-                        RoutineWorkoutRow(routine: routine, day: day,
-                                          open: { path.append(.editor(routine.id, adding: false)) },
-                                          start: { start(routine.id, day.id) })
-                            .contextMenu { actions(routine) }
+            Group {
+                ForEach(ordered) { routine in
+                    Section {
+                        ForEach(routine.days) { day in
+                            RoutineWorkoutRow(routine: routine, day: day,
+                                              open: { path.append(.editor(routine.id, adding: false)) },
+                                              start: { start(routine.id, day.id) })
+                                .contextMenu { actions(routine) }
+                        }
+                    } header: {
+                        header(routine)
                     }
-                } header: {
-                    header(routine)
+                }
+                Section {
+                    Button { showReadyMade = true } label: {
+                        Label("Start From a Ready-Made Routine", systemImage: "square.stack").frame(minHeight: 44)
+                    }
+                    NavigationLink(value: RoutinesRoute.library) {
+                        Label("Exercise Library", systemImage: "magnifyingglass").frame(minHeight: 44)
+                    }
                 }
             }
-            Section {
-                Button { showReadyMade = true } label: {
-                    Label("Start from a ready-made routine", systemImage: "square.stack").frame(minHeight: 44)
-                }
-                NavigationLink(value: RoutinesRoute.library) {
-                    Label("Exercise library", systemImage: "magnifyingglass").frame(minHeight: 44)
-                }
-            }
+            .listRowBackground(Theme.card)
         }
+        .appScreen()
         .listStyle(.insetGrouped)
     }
 
@@ -180,7 +184,14 @@ private struct RoutineWorkoutRow: View {
             ? AnyLayout(VStackLayout(alignment: .leading, spacing: 10))
             : AnyLayout(HStackLayout(alignment: .center, spacing: 12))
         layout {
-            Button(action: open) { summary }
+            Button(action: open) {
+                HStack(spacing: 12) {
+                    if let first = day.exercises.first, !typeSize.isAccessibilitySize {
+                        MovementThumbnail(exerciseId: first.exerciseId)
+                    }
+                    summary
+                }
+            }
                 .buttonStyle(.plain)
                 .accessibilityHint("Edits the routine")
             if !day.exercises.isEmpty {
@@ -219,14 +230,13 @@ private struct RoutineWorkoutRow: View {
 
 /// Small filled Start button.
 struct RoutineStartStyle: ButtonStyle {
-    @Environment(\.plateAccent) private var accent
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(.headline)
             .padding(.horizontal, 18)
             .frame(minHeight: 44)
-            .foregroundStyle(Theme.onAccent(accent))
-            .background(Theme.plate(accent), in: Capsule())
+            .foregroundStyle(Color.white)
+            .background(Theme.action, in: Capsule())
             .opacity(configuration.isPressed ? 0.7 : 1)
     }
 }
@@ -257,7 +267,7 @@ struct RoutineUndoBar: View {
             .padding(.leading, 16)
             .padding(.trailing, 4)
             .padding(.vertical, 4)
-            .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 12))
+            .background(Theme.card, in: RoundedRectangle(cornerRadius: 12))
             .padding(.horizontal, 16)
             .padding(.bottom, 8)
             .task(id: current.id) {
@@ -309,7 +319,7 @@ private struct StartProblemAlert: ViewModifier {
     func body(content: Content) -> some View {
         content.alert(problem?.title ?? "", isPresented: Binding(get: { problem != nil }, set: { if !$0 { problem = nil } }), presenting: problem) { shown in
             if shown == .busy {
-                Button("Open workout") { router.showWorkout = true }
+                Button("Open Workout") { router.showWorkout = true }
                 Button("Cancel", role: .cancel) {}
             } else {
                 Button("OK", role: .cancel) {}

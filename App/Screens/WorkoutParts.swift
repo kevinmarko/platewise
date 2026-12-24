@@ -1,7 +1,7 @@
 import SwiftUI
 import PlatewiseKit
 
-/// The coloured band: which exercise, which set, and what to load.
+/// The top card: the movement, which exercise, which set, and what to load.
 struct WorkoutBand<Options: View>: View {
     let current: WorkoutCurrent
     let number: Int
@@ -11,16 +11,20 @@ struct WorkoutBand<Options: View>: View {
     @ViewBuilder var options: Options
 
     @Environment(AppModel.self) private var model
-    @Environment(\.plateAccent) private var accent
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
-        Band {
+        VStack(alignment: .leading, spacing: 12) {
             HStack(alignment: .top, spacing: 8) {
+                if !typeSize.isAccessibilitySize && MovementView.hasDrawing(current.entry.exerciseId) {
+                    MovementView(exerciseId: current.entry.exerciseId, height: 80)
+                        .frame(width: 88)
+                }
                 VStack(alignment: .leading, spacing: 4) {
                     Text(model.name(current.entry.exerciseId))
-                        .font(.plate(.title2))
+                        .font(.plate(.title3))
                         .accessibilityAddTraits(.isHeader)
-                    Text(position).font(.headline)
+                    Text(position).font(.subheadline).foregroundStyle(.secondary)
                 }
                 Spacer(minLength: 0)
                 options
@@ -32,16 +36,15 @@ struct WorkoutBand<Options: View>: View {
                     .padding(.horizontal, 16)
                     .padding(.vertical, 8)
                     .frame(minHeight: 44)
-                    .foregroundStyle(accent == .yellow ? Color.white : Color.black)
-                    .background(Theme.onAccent(accent), in: RoundedRectangle(cornerRadius: 12))
+                    .foregroundStyle(Color.primary)
+                    .background(Theme.field, in: Capsule())
             }
             .buttonStyle(.plain)
             .accessibilityHint("Shows all exercises")
         }
+        .padding(.vertical, 8)
         // Without this a tap anywhere in the list row would press every button in it.
         .buttonStyle(.borderless)
-        // Otherwise the menu button is tinted accent on accent.
-        .tint(Theme.onAccent(accent))
     }
 
     private var position: String {
@@ -95,7 +98,7 @@ struct WorkoutPainNote: View {
         VStack(alignment: .leading, spacing: 8) {
             Label { Text(text) } icon: { Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange) }
                 .font(.subheadline)
-            Button("Swap exercise", action: onSwap)
+            Button("Swap Exercise", action: onSwap)
                 .font(.headline)
                 .frame(minHeight: 44)
                 .buttonStyle(.borderless)
@@ -116,14 +119,15 @@ struct WorkoutSetRow: View {
 
     @Environment(\.plateAccent) private var accent
 
-    private var kind: String {
+    /// The working set's number, or W, D, F for the other kinds.
+    private var mark: String {
         switch set.type {
-        case .warmup: return "Warm-up"
-        case .drop: return "Drop"
-        case .failure: return "Failure"
+        case .warmup: return "W"
+        case .drop: return "D"
+        case .failure: return "F"
         case .working:
             let same = entry.sets.filter { $0.type != .warmup }
-            return "Set \((same.firstIndex { $0.id == set.id } ?? 0) + 1)"
+            return "\((same.firstIndex { $0.id == set.id } ?? 0) + 1)"
         }
     }
     private var state: String {
@@ -143,13 +147,13 @@ struct WorkoutSetRow: View {
         Button(action: onTap) {
             ViewThatFits(in: .horizontal) {
                 HStack(spacing: 12) {
-                    kindText.frame(minWidth: 64, alignment: .leading)
+                    badge
                     values
                     Spacer(minLength: 8)
                     status
                 }
                 VStack(alignment: .leading, spacing: 4) {
-                    kindText
+                    badge
                     values
                     status
                 }
@@ -162,7 +166,21 @@ struct WorkoutSetRow: View {
         .accessibilityAddTraits(.isButton)
         .accessibilityLabel(spoken)
     }
-    private var kindText: some View { Text(kind).font(.subheadline).foregroundStyle(.secondary) }
+    private var badge: some View {
+        Text(mark)
+            .font(.subheadline.weight(.bold))
+            .monospacedDigit()
+            .lineLimit(1)
+            .minimumScaleFactor(0.5)
+            .foregroundStyle(set.done ? Theme.onAccent(accent) : Color.primary)
+            .frame(width: 34, height: 34)
+            .background {
+                if set.done { Circle().fill(Theme.plate(accent)) }
+            }
+            .overlay {
+                if !set.done { Circle().strokeBorder(selected ? Theme.mark(accent) : Theme.steel, lineWidth: selected ? 3 : 1.5) }
+            }
+    }
     private var values: some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(workoutSetText(kg, reps, exercise, unit)).font(.plate(.headline)).monospacedDigit()

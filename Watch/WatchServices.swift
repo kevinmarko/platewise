@@ -266,7 +266,7 @@ final class WatchServices {
         default: break
         }
     }
-    /// "Delete everything" on the iPhone. Workouts started here afterwards stay.
+    /// "Delete Everything" on the iPhone. Workouts started here afterwards stay.
     private func wipe(_ at: Double) {
         guard at > defaults.double(forKey: "wipedAt") else { return }
         defaults.set(at, forKey: "wipedAt")

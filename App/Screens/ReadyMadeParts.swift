@@ -1,28 +1,33 @@
 import SwiftUI
 import PlatewiseKit
 
-/// One option in a single-choice list. Selection shows as a mark, not only colour.
+/// One option in a single-choice list. The chosen one fills with the highlight and gets a mark.
 struct ChoiceRow: View {
     let title: String
     let detail: String
     let isOn: Bool
     let action: () -> Void
+    @Environment(\.plateAccent) private var accent
 
     var body: some View {
+        let ink: Color = isOn ? Theme.onAccent(accent) : Color.primary
         Button(action: action) {
-            HStack(alignment: .top, spacing: 12) {
-                Image(systemName: isOn ? "checkmark.circle.fill" : "circle")
-                    .font(.title3)
-                    .foregroundStyle(isOn ? Color.primary : Color.secondary)
-                    .accessibilityHidden(true)
+            HStack(spacing: 12) {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(title).font(.headline).foregroundStyle(Color.primary)
-                    Text(detail).font(.subheadline).foregroundStyle(Color.secondary)
+                    Text(title).font(.headline)
+                    Text(detail).font(.subheadline).opacity(0.75)
                 }
                 .multilineTextAlignment(.leading)
                 Spacer(minLength: 0)
+                Image(systemName: isOn ? "checkmark.circle.fill" : "circle")
+                    .font(.title2)
+                    .accessibilityHidden(true)
             }
-            .frame(minHeight: 44)
+            .foregroundStyle(ink)
+            .padding(.horizontal, 16)
+            .padding(.vertical, 12)
+            .frame(maxWidth: .infinity, minHeight: 64)
+            .background(isOn ? Theme.plate(accent) : Theme.field, in: RoundedRectangle(cornerRadius: Theme.cardRadius))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -35,6 +40,7 @@ struct ChoiceChip: View {
     let title: String
     let isOn: Bool
     let action: () -> Void
+    @Environment(\.plateAccent) private var accent
 
     var body: some View {
         Button(action: action) {
@@ -43,12 +49,11 @@ struct ChoiceChip: View {
                 Text(title).multilineTextAlignment(.leading)
             }
             .font(.subheadline.weight(isOn ? .bold : .regular))
-            .foregroundStyle(Color.primary)
+            .foregroundStyle(isOn ? Theme.onAccent(accent) : Color.primary)
             .padding(.horizontal, 12)
             .padding(.vertical, 8)
             .frame(maxWidth: .infinity, minHeight: 44)
-            .background(Color(.secondarySystemFill), in: RoundedRectangle(cornerRadius: 10))
-            .overlay { RoundedRectangle(cornerRadius: 10).strokeBorder(isOn ? Color.primary : Color.clear, lineWidth: 2) }
+            .background(isOn ? Theme.plate(accent) : Theme.field, in: RoundedRectangle(cornerRadius: 12))
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(isOn ? .isSelected : [])

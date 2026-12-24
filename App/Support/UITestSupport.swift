@@ -8,7 +8,10 @@ enum LaunchModel {
     /// `-dark` forces dark mode: the simulator's own switch does not reach the app under test.
     static var scheme: ColorScheme? {
         #if DEBUG
-        if ProcessInfo.processInfo.arguments.contains("-dark") { return .dark }
+        let arguments = ProcessInfo.processInfo.arguments
+        if arguments.contains("-dark") { return .dark }
+        // The other screen tests picture light mode, whatever the app's own setting.
+        if arguments.contains("-uitest") || arguments.contains("-demo") || arguments.contains("-uitest-keep") { return .light }
         #endif
         return nil
     }

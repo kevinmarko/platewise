@@ -20,11 +20,11 @@ struct SettingsData: View {
 
     var body: some View {
         Section {
-            Button("Back up to a file") { export(backup: true) }
+            Button("Back Up to a File") { export(backup: true) }
                 .fileExporter(isPresented: $exporting, document: file, contentType: isBackup ? UTType.json : UTType.commaSeparatedText, defaultFilename: filename, onCompletion: finished)
             SettingsRestore()
             SettingsImport()
-            Button("Export sets as CSV") { export(backup: false) }
+            Button("Export Sets as CSV") { export(backup: false) }
         } header: {
             Text("Your data")
         } footer: {
@@ -71,7 +71,7 @@ private struct SettingsImport: View {
     var body: some View {
         Button { picking = true } label: {
             HStack {
-                Text("Import from Strong or Hevy")
+                Text("Import From Strong or Hevy")
                 if reading {
                     Spacer()
                     ProgressView()
@@ -128,7 +128,7 @@ private struct SettingsRestore: View {
     @State private var message: String?
 
     var body: some View {
-        Button("Restore from a file") { picking = true }
+        Button("Restore From a File") { picking = true }
             .fileImporter(isPresented: $picking, allowedContentTypes: [UTType.json], onCompletion: read)
             .alert("Replace everything?", isPresented: $confirming) {
                 Button("Replace with backup", role: .destructive, action: restore)
@@ -188,7 +188,7 @@ struct SettingsDelete: View {
 
     var body: some View {
         Section {
-            Button("Delete everything", role: .destructive) { first = true }
+            Button("Delete Everything", role: .destructive) { first = true }
                 .alert("Delete everything?", isPresented: $first) {
                     Button("Continue", role: .destructive, action: askAgain)
                     Button("Cancel", role: .cancel) {}
