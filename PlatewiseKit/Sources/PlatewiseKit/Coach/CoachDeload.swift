@@ -57,7 +57,9 @@ extension Coach {
         }
 
         var perWeek: [Millis: Int] = [:]
-        for s in run { perWeek[week(s.startedAt), default: 0] += 1 }
+        // A week of runs alone is not a week of lifting.
+        let cardio = Set(library.filter(\.isCardio).map(\.id))
+        for s in run where s.exercises.isEmpty || !s.exercises.allSatisfy({ cardio.contains($0.exerciseId) }) { perWeek[week(s.startedAt), default: 0] += 1 }
         let enough = max(1, (profile.daysPerWeek + 1) / 2)
         let stop = week(lastDeload)
         var weeks = 0, at = week(week(now) - dayMs)

@@ -37,9 +37,11 @@ public struct Exercise: Codable, Identifiable, Hashable, Sendable {
     public var minExperience: Experience
     public var cues: [String]
     public var custom: Bool?
-    public init(id: String, name: String, aliases: [String]? = nil, pattern: Pattern, primary: [Muscle], secondary: [Muscle] = [], equipment: [Equipment], loading: Loading, measure: Measure = .reps, compound: Bool, unilateral: Bool? = nil, stresses: [Limitation] = [], minExperience: Experience = .new, cues: [String] = [], custom: Bool? = nil) {
+    /// Logged with a time and a distance; the measure is then .seconds. Missing means no. See Cardio.
+    public var cardio: Bool?
+    public init(id: String, name: String, aliases: [String]? = nil, pattern: Pattern, primary: [Muscle], secondary: [Muscle] = [], equipment: [Equipment], loading: Loading, measure: Measure = .reps, compound: Bool, unilateral: Bool? = nil, stresses: [Limitation] = [], minExperience: Experience = .new, cues: [String] = [], custom: Bool? = nil, cardio: Bool? = nil) {
         self.id = id; self.name = name; self.aliases = aliases; self.pattern = pattern; self.primary = primary; self.secondary = secondary; self.equipment = equipment; self.loading = loading
-        self.measure = measure; self.compound = compound; self.unilateral = unilateral; self.stresses = stresses; self.minExperience = minExperience; self.cues = cues; self.custom = custom
+        self.measure = measure; self.compound = compound; self.unilateral = unilateral; self.stresses = stresses; self.minExperience = minExperience; self.cues = cues; self.custom = custom; self.cardio = cardio
     }
 }
 
@@ -92,8 +94,10 @@ public struct SetLog: Codable, Identifiable, Hashable, Sendable {
     public var pain: Bool?
     public var done: Bool
     public var completedAt: Millis?
-    public init(id: String = uid(), type: SetType = .working, weightKg: Double, reps: Int, rir: Int? = nil, pain: Bool? = nil, done: Bool = false, completedAt: Millis? = nil) {
-        self.id = id; self.type = type; self.weightKg = weightKg; self.reps = reps; self.rir = rir; self.pain = pain; self.done = done; self.completedAt = completedAt
+    /// Metres, for cardio. nil when none was given.
+    public var distanceM: Double?
+    public init(id: String = uid(), type: SetType = .working, weightKg: Double, reps: Int, rir: Int? = nil, pain: Bool? = nil, done: Bool = false, completedAt: Millis? = nil, distanceM: Double? = nil) {
+        self.id = id; self.type = type; self.weightKg = weightKg; self.reps = reps; self.rir = rir; self.pain = pain; self.done = done; self.completedAt = completedAt; self.distanceM = Cardio.clean(distanceM)
     }
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -104,6 +108,7 @@ public struct SetLog: Codable, Identifiable, Hashable, Sendable {
         rir = try c.decodeIfPresent(Double.self, forKey: .rir).map(clampedInt)
         pain = try c.decodeIfPresent(Bool.self, forKey: .pain); done = try c.decode(Bool.self, forKey: .done)
         completedAt = try c.decodeIfPresent(Double.self, forKey: .completedAt)
+        distanceM = Cardio.clean(try c.decodeIfPresent(Double.self, forKey: .distanceM))
     }
 }
 func clampedInt(_ v: Double) -> Int { v.isFinite ? Int(min(1_000_000, max(-1_000_000, v)).rounded()) : 0 }
@@ -261,7 +266,7 @@ public struct MuscleVolume: Codable, Hashable, Sendable {
     public init(muscle: Muscle, sets: Double, target: [Double]) { self.muscle = muscle; self.sets = sets; self.target = target }
 }
 public struct PersonalRecord: Codable, Hashable, Sendable {
-    public enum Kind: String, Codable, Sendable { case e1rm, weight, reps }
+    public enum Kind: String, Codable, Sendable { case e1rm, weight, reps, distance }
     public var exerciseId: String
     public var kind: Kind
     public var value: Double

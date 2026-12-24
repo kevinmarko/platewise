@@ -6,7 +6,8 @@ import XCTest
 final class CoachGoldenTests: XCTestCase {
     func testLibraryResourceMatchesWeb() {
         XCTAssertFalse(Golden.library.isEmpty)
-        XCTAssertEqual(Library.builtIn, Golden.library.filter { $0.custom != true })
+        // Cardio came later and only exists here.
+        XCTAssertEqual(Library.builtIn.filter { !$0.isCardio }, Golden.library.filter { $0.custom != true })
     }
 
     func testPrescribe() throws {

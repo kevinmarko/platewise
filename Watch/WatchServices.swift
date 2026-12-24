@@ -80,6 +80,7 @@ final class WatchServices {
         live.onPaused = { [weak self] in self?.zones.pause() }
         live.onPulse = { [weak self] in self?.buzzer.check() }
         live.onRunning = { [weak self] on in if on { self?.claim() }; self?.scheduleNote() }
+        live.cardio = { [model] in model.active.flatMap { model.mostlyCardio($0, planned: true) } }
         live.maySave = { [weak self] in self?.partner.mayKeepHealth($0) ?? false }
         live.onSaved = { [weak self] id, saved in self?.partner.healthResult(id, saved: saved) }
         live.onRecovered = { [weak self] in self?.settleHealth() }
@@ -201,8 +202,8 @@ final class WatchServices {
         guard let s = model.active else { return nil }
         return s.exercises.first { $0.id == shownEntry } ?? WorkoutLogic.nextUp(s) ?? s.exercises.last
     }
-    func log(_ entry: SessionExercise, _ set: SetLog, weightKg: Double, reps: Int) {
-        guard let step = model.logSet(entry.id, set.id, weightKg: weightKg, reps: reps) else { return }
+    func log(_ entry: SessionExercise, _ set: SetLog, weightKg: Double, reps: Int, distanceM: Double? = nil) {
+        guard let step = model.logSet(entry.id, set.id, weightKg: weightKg, reps: reps, distanceM: distanceM) else { return }
         undoStep = .logged(step)
         shownEntry = nil
     }

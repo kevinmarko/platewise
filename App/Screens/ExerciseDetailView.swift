@@ -116,12 +116,17 @@ struct ExerciseDetailView: View {
 
     private func facts(_ exercise: Exercise) -> some View {
         Section {
-            fact("Main muscles", exercise.primary.map(\.label).joined(separator: ", "))
+            if !exercise.primary.isEmpty { fact("Main muscles", exercise.primary.map(\.label).joined(separator: ", ")) }
             if !exercise.secondary.isEmpty { fact("Also works", exercise.secondary.map(\.label).joined(separator: ", ")) }
-            MuscleMapView(primary: exercise.primary, secondary: exercise.secondary)
+            if !(exercise.primary + exercise.secondary).isEmpty { MuscleMapView(primary: exercise.primary, secondary: exercise.secondary) }
             fact("Equipment", exercise.equipment.isEmpty ? "No equipment" : exercise.equipment.map(\.label).joined(separator: ", "))
-            fact("Movement", exercise.pattern.label)
-            fact("Weight entry", loadingText(exercise.loading))
+            if exercise.isCardio {
+                fact("Movement", "Cardio")
+                fact("Logged with", Cardio.hasDistance(exercise) ? "Time, and distance if you like" : "Time")
+            } else {
+                fact("Movement", exercise.pattern.label)
+                fact("Weight entry", loadingText(exercise.loading))
+            }
         }
     }
     private func fact(_ label: String, _ value: String) -> some View {
@@ -163,22 +168,29 @@ struct ExerciseDetailView: View {
         switch kind {
         case .e1rm: "Estimated 1-rep max"
         case .weight: exercise.loading == .bodyweight ? "Most added weight" : "Heaviest weight"
-        case .reps: exercise.measure == .seconds ? "Longest set" : "Most reps"
+        case .reps: exercise.isCardio ? "Longest" : exercise.measure == .seconds ? "Longest set" : "Most reps"
+        case .distance: "Farthest"
         }
     }
     private func value(_ record: PersonalRecord, _ exercise: Exercise) -> String {
-        record.kind == .reps ? amountText(Int(record.value), exercise) : weightText(record.value, model.unit)
+        switch record.kind {
+        case .distance: Cardio.distanceText(record.value, Cardio.distanceUnit(exercise, model.unit))
+        case .reps: exercise.isCardio ? clockText(record.value) : amountText(Int(record.value), exercise)
+        case .e1rm, .weight: weightText(record.value, model.unit)
+        }
     }
     private func source(_ record: PersonalRecord, _ exercise: Exercise) -> String {
         let when = dayText(record.at)
         switch record.kind {
         case .e1rm: return "From \(weightText(record.weightKg, model.unit)) for \(amountText(record.reps, exercise)), \(when)"
         case .weight: return "\(amountText(record.reps, exercise)), \(when)"
+        case .distance: return record.reps > 0 ? "In \(clockText(Double(record.reps))), \(when)" : when
         case .reps: return record.weightKg > 0 ? "At \(weightText(record.weightKg, model.unit)), \(when)" : when
         }
     }
 
     private func setText(_ set: SetLog, _ exercise: Exercise) -> String {
+        if exercise.isCardio { return Cardio.setText(seconds: set.reps, meters: set.distanceM, exercise, model.unit, pace: true) }
         if set.weightKg == 0 { return amountText(set.reps, exercise) }
         let extra = exercise.loading == .perHand ? " each hand" : exercise.loading == .bodyweight ? " added" : ""
         return "\(weightText(set.weightKg, model.unit))\(extra) for \(amountText(set.reps, exercise))"
@@ -296,9 +308,9 @@ private struct ExerciseTrend: View {
 
     var body: some View {
         let est = estimated
-        let data = est.isEmpty ? points { Double($0.reps) } : est
-        let what = !est.isEmpty ? "Estimated 1-rep max" : exercise.measure == .seconds ? "Longest set" : "Most reps in a set"
-        let unitName = !est.isEmpty ? model.unit.rawValue : exercise.measure == .seconds ? "seconds" : "reps"
+        let data = est.isEmpty ? points { exercise.isCardio ? (Double($0.reps) / 6).rounded() / 10 : Double($0.reps) } : est
+        let what = !est.isEmpty ? "Estimated 1-rep max" : exercise.isCardio ? "Longest time" : exercise.measure == .seconds ? "Longest set" : "Most reps in a set"
+        let unitName = !est.isEmpty ? model.unit.rawValue : exercise.isCardio ? "minutes" : exercise.measure == .seconds ? "seconds" : "reps"
         if let first = data.first, let last = data.last {
             Section("Over time") {
                 Text(sentence(what, unitName, first, last, count: data.count)).font(.subheadline)

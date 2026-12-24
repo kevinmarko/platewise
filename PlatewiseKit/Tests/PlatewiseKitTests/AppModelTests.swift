@@ -15,7 +15,7 @@ final class AppModelTests: XCTestCase {
         while let s = m.active, let e = WorkoutLogic.nextUp(s), let x = WorkoutLogic.currentSet(e), guardCount < 200 { m.logSet(e.id, x.id, weightKg: x.type == .warmup ? x.weightKg : kg, reps: reps); guardCount += 1 }
     }
 
-    func testLibraryLoads() { MainActor.assumeIsolated { XCTAssertEqual(Library.builtIn.count, 176); XCTAssertEqual(Set(Library.builtIn.map(\.id)).count, 176) } }
+    func testLibraryLoads() { MainActor.assumeIsolated { XCTAssertEqual(Library.builtIn.count, 188); XCTAssertEqual(Set(Library.builtIn.map(\.id)).count, 188) } }
 
     func testRoutineToSecondWorkoutSuggestion() throws { try MainActor.assumeIsolated {
         let m = ready(folder()); let r = m.createRoutine()

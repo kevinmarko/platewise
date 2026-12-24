@@ -85,7 +85,7 @@ open class HKWorkout: HKSample, @unchecked Sendable {
     open var totalEnergyBurned: HKQuantity? { fatalError() }
     open func statistics(for quantityType: HKQuantityType) -> HKStatistics? { fatalError() }
 }
-public enum HKWorkoutActivityType: UInt, Sendable { case functionalStrengthTraining = 20, traditionalStrengthTraining = 50, crossTraining = 11, running = 37, walking = 52, cycling = 13, coreTraining = 59, highIntensityIntervalTraining = 63, flexibility = 62, other = 3000 }
+public enum HKWorkoutActivityType: UInt, Sendable { case functionalStrengthTraining = 20, traditionalStrengthTraining = 50, crossTraining = 11, running = 37, walking = 52, cycling = 13, coreTraining = 59, highIntensityIntervalTraining = 63, flexibility = 62, elliptical = 16, rowing = 35, stairClimbing = 44, jumpRope = 64, mixedCardio = 73, other = 3000 }
 public enum HKWorkoutSessionLocationType: Int, Sendable { case unknown = 1, indoor, outdoor }
 open class HKWorkoutConfiguration: NSObject, @unchecked Sendable {
     public override init() { fatalError() }

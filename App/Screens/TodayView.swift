@@ -91,7 +91,7 @@ struct TodayView: View {
         if model.active != nil { return "Workout in progress" }
         guard let r = model.todayRoutine, let d = day else { return nil }
         let picked = d.id == RoutineLogic.nextDay(r, sessions: model.sessions)?.id ? "" : ", picked by you"
-        return "About \(Coach.estimateMinutes(d.exercises)) minutes\(picked)"
+        return "About \(model.estimateMinutes(d.exercises)) minutes\(picked)"
     }
 
     // MARK: The next workout
@@ -135,6 +135,10 @@ struct TodayView: View {
 
     private func bigNumbers(_ item: TodayItem) -> String {
         if let kg = item.prescription?.weightKg, kg > 0 { return weightText(kg, model.unit) }
+        if item.exercise?.isCardio == true, let seconds = item.reps {
+            let each = Cardio.targetText(seconds, seconds)
+            return item.sets > 1 ? "\(item.sets) × \(each)" : each
+        }
         if let reps = item.reps { return "\(item.sets) × \(reps)" }
         return plural(item.sets, "set")
     }

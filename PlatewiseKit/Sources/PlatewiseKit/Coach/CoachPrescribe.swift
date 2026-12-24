@@ -9,6 +9,7 @@ extension Coach {
 
     /// sessions = finished sessions, newest first (everywhere below).
     public static func prescribe(_ re: RoutineExercise, exercise ex: Exercise, sessions: [Session], profile: Profile, now: Millis) -> Prescription {
+        if ex.isCardio { return prescribeCardio(re, exercise: ex, sessions: sessions, profile: profile, now: now) }
         let screening = assessScreening(profile.screening)
         let n = max(1, re.sets), lo = re.repLo, hi = max(re.repLo, re.repHi)
         let rir = screening.maxEffort == .light ? max(re.rir, K.lightRir) : re.rir

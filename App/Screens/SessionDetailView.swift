@@ -99,7 +99,8 @@ struct SessionDetailView: View {
     }
     private func summaryLine(_ session: Session) -> String {
         let sets = plural(model.totals(session).sets, "set")
-        let line = "\(HistoryText.duration(HistoryText.minutes(session))), \(sets)"
+        var line = "\(HistoryText.duration(HistoryText.minutes(session))), \(sets)"
+        if let cardio = model.cardioTotals(session) { line += ", cardio \(Cardio.totalsText(cardio, model.unit))" }
         return session.isDeload == true ? line + ", deload" : line
     }
 
@@ -124,6 +125,8 @@ struct SessionDetailView: View {
         switch r.kind {
         case .e1rm: what = "estimated 1-rep max \(weightText(r.value, model.unit))"
         case .weight: what = "heaviest set, \(HistoryText.set(r.weightKg, r.reps, model.unit, ex))"
+        case .reps where ex?.isCardio == true: what = "longest, \(clockText(r.value))"
+        case .distance: what = "farthest, \(Cardio.distanceText(r.value, Cardio.distanceUnit(ex, model.unit)))"
         case .reps: what = "\(ex?.measure == .seconds ? "longest set" : "most reps"), \(HistoryText.set(r.weightKg, r.reps, model.unit, ex))"
         }
         return "\(model.name(r.exerciseId)): \(what)"
@@ -189,6 +192,7 @@ struct SessionDetailView: View {
     }
     private func target(_ entry: SessionExercise, _ index: Int, _ info: Exercise?) -> String? {
         guard let p = entry.prescription, index < p.reps.count else { return nil }
+        if info?.isCardio == true { return Cardio.targetText(p.reps[index], p.reps[index]) }
         guard let kg = p.weightKg else { return HistoryText.reps(p.reps[index], info) }
         return HistoryText.set(kg, p.reps[index], model.unit, info)
     }

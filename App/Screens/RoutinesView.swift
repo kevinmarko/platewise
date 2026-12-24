@@ -204,7 +204,7 @@ private struct RoutineWorkoutRow: View {
     }
 
     private var size: String {
-        day.exercises.isEmpty ? "No exercises yet" : "\(plural(day.exercises.count, "exercise")), about \(Coach.estimateMinutes(day.exercises)) min"
+        day.exercises.isEmpty ? "No exercises yet" : "\(plural(day.exercises.count, "exercise")), about \(model.estimateMinutes(day.exercises)) min"
     }
     private var summary: some View {
         VStack(alignment: .leading, spacing: 3) {

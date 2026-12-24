@@ -180,9 +180,12 @@ struct ChipColumns<Item: Hashable, Chip: View>: View {
     }
 }
 
-/// "3 sets, 8 reps, 135 lb", or the rep range when nothing is suggested yet.
+/// "3 sets, 8 reps, 135 lb", "1 set, 20 min", or the rep range when nothing is suggested yet.
 func liftText(_ re: RoutineExercise, _ ex: Exercise?, _ p: Prescription?, _ unit: WeightUnit) -> String {
     let reps = p?.reps ?? []
+    if ex?.isCardio == true {
+        return "\(plural(reps.isEmpty ? re.sets : reps.count, "set")), \(Cardio.targetText(reps.min() ?? re.repLo, reps.max() ?? re.repHi))"
+    }
     let sets = reps.isEmpty ? re.sets : reps.count
     let amount = reps.isEmpty ? (re.repLo == re.repHi ? "\(re.repLo)" : "\(re.repLo) to \(re.repHi)") : (Set(reps).count == 1 ? "\(reps[0])" : reps.map { "\($0)" }.joined(separator: "/"))
     var out = "\(plural(sets, "set")), \(amount) \(ex?.measure == .seconds ? "seconds" : "reps")"

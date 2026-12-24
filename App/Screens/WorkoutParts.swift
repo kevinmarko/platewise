@@ -31,7 +31,8 @@ struct WorkoutBand<Options: View>: View {
                 Spacer(minLength: 0)
                 options
             }
-            load
+            // Cardio has nothing to load; its time is in the panel below.
+            if !current.isCardio { load }
             linkRow
         }
         .padding(.vertical, 8)
@@ -136,6 +137,7 @@ struct WorkoutSetRow: View {
     let unit: WeightUnit
     let kg: Double
     let reps: Int
+    var distance: Double?
     let previous: SetLog?
     let selected: Bool
     let onTap: () -> Void
@@ -158,11 +160,14 @@ struct WorkoutSetRow: View {
         return selected ? "Now" : ""
     }
     private var spoken: String {
-        let unitWord = exercise?.measure == .seconds ? "seconds" : "reps"
-        var out = "\(WorkoutLogic.position(entry, set)), \(weightText(kg, unit)) for \(reps) \(unitWord), \(set.done ? "logged" : "not logged")"
+        func amount(_ kg: Double, _ reps: Int, _ distance: Double?) -> String {
+            if exercise?.isCardio == true { return Cardio.spoken(seconds: reps, meters: distance, exercise, unit) }
+            return "\(weightText(kg, unit)) for \(reps) \(exercise?.measure == .seconds ? "seconds" : "reps")"
+        }
+        var out = "\(WorkoutLogic.position(entry, set)), \(amount(kg, reps, distance)), \(set.done ? "logged" : "not logged")"
         if selected { out += ", selected" }
         if set.pain == true { out += ", pain flagged" }
-        if let previous { out += ". Last time \(weightText(previous.weightKg, unit)) for \(previous.reps) \(unitWord)" }
+        if let previous { out += ". Last time \(amount(previous.weightKg, previous.reps, previous.distanceM))" }
         return out
     }
 
@@ -206,9 +211,9 @@ struct WorkoutSetRow: View {
     }
     private var values: some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text(workoutSetText(kg, reps, exercise, unit)).font(.plate(.headline)).monospacedDigit()
+            Text(workoutSetText(kg, reps, exercise, unit, distance: distance)).font(.plate(.headline)).monospacedDigit()
             if let previous {
-                Text("Last \(workoutSetText(previous.weightKg, previous.reps, exercise, unit))").font(.subheadline).foregroundStyle(.secondary)
+                Text("Last \(workoutSetText(previous.weightKg, previous.reps, exercise, unit, distance: previous.distanceM))").font(.subheadline).foregroundStyle(.secondary)
             }
         }
     }

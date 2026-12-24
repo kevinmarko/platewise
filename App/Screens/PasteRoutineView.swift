@@ -210,7 +210,8 @@ private struct PasteRow: View {
         if let exercise { byId[exercise.id] = exercise }
         guard let entry = RoutineText.entry(row, library: byId) else { return "" }
         let reps = entry.repLo == entry.repHi ? "\(entry.repLo)" : "\(entry.repLo) to \(entry.repHi)"
-        var out = "\(plural(entry.sets, "set")) of \(reps)\(exercise?.measure == .seconds ? " seconds" : ""), \(entry.restSec) s rest"
+        let amount = exercise?.isCardio == true ? Cardio.targetText(entry.repLo, entry.repHi) : reps + (exercise?.measure == .seconds ? " seconds" : "")
+        var out = "\(plural(entry.sets, "set")) of \(amount), \(entry.restSec) s rest"
         if superset { out += ", superset" }
         if let note = entry.note { out += ". \(note)" }
         return out

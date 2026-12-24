@@ -74,6 +74,8 @@ struct ProgressRecordsSection: View {
         switch r.kind {
         case .e1rm: return "Estimated 1-rep max \(numText(ProgressText.estimate(r.value, model.unit))) \(model.unit.rawValue)"
         case .weight: return "Heaviest set: \(HistoryText.set(r.weightKg, r.reps, model.unit, ex))"
+        case .reps where ex?.isCardio == true: return "Longest: \(clockText(r.value))"
+        case .distance: return "Farthest: \(Cardio.distanceText(r.value, Cardio.distanceUnit(ex, model.unit)))"
         case .reps: return "Most reps: \(HistoryText.set(r.weightKg, r.reps, model.unit, ex))"
         }
     }

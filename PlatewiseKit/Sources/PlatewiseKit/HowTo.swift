@@ -8,6 +8,8 @@ public struct HowToGuide: Codable, Hashable, Sendable {
     /// Two steps: out to the far pose, then back. One step: a hold or a carry.
     public var steps: [String]
     public var mistakes: [String]
+    /// Cardio: one step that is kept up for minutes, not a hold.
+    public var ongoing: Bool?
 
     public var isHold: Bool { steps.count == 1 }
 }
@@ -72,7 +74,7 @@ public struct HowToWalkthrough: Hashable, Sendable {
         let cycle = template?.cycle == true
         if guide.isHold {
             // A cycle here is walking. Otherwise move into the far pose once and stay there.
-            add(cycle ? "Walk" : "Hold", guide.steps[0], 0, cycle ? 1 : 0.5, repeats: cycle)
+            add(guide.ongoing == true ? "Keep going" : cycle ? "Walk" : "Hold", guide.steps[0], 0, cycle ? 1 : 0.5, repeats: cycle)
         } else if guide.steps.count >= 2 {
             // A cycle's first pose change is the move; the rest of the loop brings it back and swaps sides.
             let turn = cycle ? 1 / Double(max(template?.poses.count ?? 2, 2)) : 0.5

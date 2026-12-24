@@ -51,6 +51,8 @@ struct WorkoutShareCardView: View {
                 stat("Duration", card.duration)
                 stat("Sets", "\(card.sets)")
             }
+            // A row of its own: time and distance are too long to share one.
+            if let cardio = card.cardio { stat("Cardio", cardio) }
             HStack(alignment: .top, spacing: 12) {
                 if let total = card.totalWeight { stat("Total weight", total) }
                 if card.recordCount > 0 { stat("Records set", "\(card.recordCount)") }

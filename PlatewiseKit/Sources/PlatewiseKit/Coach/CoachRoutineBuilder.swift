@@ -4,7 +4,8 @@ import Foundation
 /// muscle coverage, then sets are added until the time or the weekly caps are used up.
 extension Coach {
     /// Throws when the health answers say see a clinician first, or are over 12 months old.
-    public static func buildPlan(profile: Profile, library: [Exercise], now: Millis) throws -> Routine {
+    public static func buildPlan(profile: Profile, library everything: [Exercise], now: Millis) throws -> Routine {
+        let library = everything.filter { !$0.isCardio }
         let screening = assessScreening(profile.screening)
         if screening.status == .refer { throw CoachError.screeningRefer }
         if screeningIsOld(profile, now) { throw CoachError.screeningStale }

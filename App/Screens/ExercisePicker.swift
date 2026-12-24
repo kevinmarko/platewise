@@ -93,13 +93,14 @@ struct ExerciseBrowser: View {
     @Environment(AppModel.self) private var model
     @State private var query = ""
     @State private var muscle: Muscle?
+    @State private var cardioOnly = false
     @State private var ownedOnly = true
 
     /// Most trained first, so the usual chips need no scrolling.
     private static let muscles: [Muscle] = [.chest, .back, .lats, .shoulders, .quads, .hamstrings, .glutes, .biceps, .triceps, .core, .calves, .lowerBack, .traps, .forearms, .adductors]
 
     var body: some View {
-        let results = model.findExercises(query, muscle: muscle, ownedOnly: ownedOnly)
+        let results = model.findExercises(query, muscle: muscle, ownedOnly: ownedOnly, cardioOnly: cardioOnly)
         let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
         let recent = trimmed.isEmpty ? recentMatches(results) : []
         let recentIds = Set(recent.map(\.id))
@@ -149,8 +150,9 @@ struct ExerciseBrowser: View {
         VStack(spacing: 4) {
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 8) {
+                    ExerciseChip(label: "Cardio", on: cardioOnly) { cardioOnly.toggle(); muscle = nil }
                     ForEach(Self.muscles, id: \.self) { m in
-                        ExerciseChip(label: m.label, on: muscle == m) { muscle = muscle == m ? nil : m }
+                        ExerciseChip(label: m.label, on: muscle == m) { muscle = muscle == m ? nil : m; cardioOnly = false }
                     }
                 }
                 .padding(.horizontal, 16)
@@ -166,9 +168,9 @@ struct ExerciseBrowser: View {
     @ViewBuilder private func nothing(_ trimmed: String) -> some View {
         Text(trimmed.isEmpty ? "Nothing matches these filters." : "Nothing matches \u{201C}\(trimmed)\u{201D} with these filters.")
         // Matches hidden by a filter, so nobody creates an exercise they already have.
-        if muscle != nil || ownedOnly {
+        if muscle != nil || cardioOnly || ownedOnly {
             if !model.findExercises(query, muscle: nil, ownedOnly: false).isEmpty {
-                Button("Clear Filters") { muscle = nil; ownedOnly = false }
+                Button("Clear Filters") { muscle = nil; cardioOnly = false; ownedOnly = false }
             }
         }
     }
@@ -213,7 +215,7 @@ private struct ExerciseNameLabel: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(exercise.name).font(.headline)
-            Text(exercise.primary.map(\.label).joined(separator: ", "))
+            Text(exercise.isCardio ? "Cardio" : exercise.primary.map(\.label).joined(separator: ", "))
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
         }

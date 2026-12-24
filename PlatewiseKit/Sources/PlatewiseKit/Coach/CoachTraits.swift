@@ -56,8 +56,8 @@ extension Coach {
     static func isUsable(_ ex: Exercise, _ p: Profile) -> Bool {
         owns(ex, p.equipment) && !ex.stresses.contains(where: p.limitations.contains) && K.rank(ex.minExperience) <= K.rank(p.experience)
     }
-    /// Set credit an exercise gives each muscle.
+    /// Set credit an exercise gives each muscle. Cardio gives none: a run is not a set of squats.
     static func credit(_ ex: Exercise) -> [(muscle: Muscle, credit: Double)] {
-        (ex.primary + ex.secondary).uniqued().map { ($0, ex.primary.contains($0) ? 1 : K.secondarySet) }
+        ex.isCardio ? [] : (ex.primary + ex.secondary).uniqued().map { ($0, ex.primary.contains($0) ? 1 : K.secondarySet) }
     }
 }

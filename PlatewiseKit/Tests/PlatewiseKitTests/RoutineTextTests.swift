@@ -145,7 +145,7 @@ final class RoutineTextTests: XCTestCase {
         for text in nasty {
             let p = RoutineText.parse(text, library: lib)
             XCTAssertLessThanOrEqual(p.exercises.count, 14 * 40)
-            for e in p.exercises { XCTAssertLessThanOrEqual(e.sets ?? 1, 20); XCTAssertLessThanOrEqual(e.repHi ?? 1, 3600); XCTAssertLessThanOrEqual(e.restSec ?? 1, 900) }
+            for e in p.exercises { XCTAssertLessThanOrEqual(e.sets ?? 1, 20); XCTAssertLessThanOrEqual(e.repHi ?? 1, Cardio.maxSeconds); XCTAssertLessThanOrEqual(e.restSec ?? 1, 900) }
             _ = RoutineText.makeRoutine(p, library: lib, goal: .general)
         }
         // Generous, for a slow debug build on a small machine.
@@ -188,7 +188,9 @@ final class RoutineTextTests: XCTestCase {
             if list.count > 4 {
                 RoutineLogic.setLink(&list, 0, on: true); RoutineLogic.setLink(&list, 1, on: true); RoutineLogic.setLink(&list, 3, on: true)
                 list[2].note = "135 lb, slow; 3x10 / each side + note: twice"
-                list[4].repLo = 8; list[4].repHi = 8; list[4].rir = 0; list[4].restSec = 0
+                list[4].repLo = 8; list[4].repHi = 8; list[4].restSec = 0
+                // Shared cardio carries no reps in reserve.
+                if !lib.contains(where: { $0.id == list[4].exerciseId && $0.isCardio }) { list[4].rir = 0 }
             }
             roundTrip(Routine(name: "Mine: A / B", goal: .general, days: [RoutineDay(name: "Heavy, day", exercises: list), RoutineDay(name: "Empty")]), library: all)
         }
@@ -196,7 +198,7 @@ final class RoutineTextTests: XCTestCase {
     }
 
     func testDraftIsLimitedAndRefusesMedical() {
-        let p = RoutineDraft.read("Sure! Here you go:\nDay: Push\nBarbell bench press: 12 x 50-100, rest 900 s, note: 225 lb\nPlank (seconds): 3 x 600 s, rest 5 s\nMoon walk: 3 x 10", library: lib, owned: nil)
+        let p = RoutineDraft.read("Sure! Here you go:\nDay: Push\nBarbell bench press: 12 x 50-100, rest 900 s, note: 225 lb\nPlank (seconds): 3 x 600 s, rest 5 s\nMoon dance: 3 x 10", library: lib, owned: nil)
         XCTAssertEqual(p.days.count, 1); XCTAssertEqual(p.ignored, [])
         let a = p.exercises[0], b = p.exercises[1]
         XCTAssertEqual([a.sets, a.repLo, a.repHi, a.restSec], [6, 30, 30, 240]); XCTAssertNil(a.note)
