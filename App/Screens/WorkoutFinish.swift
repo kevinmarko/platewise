@@ -76,12 +76,17 @@ struct WorkoutSummaryView: View {
     let session: Session
     let onDone: () -> Void
     @Environment(AppModel.self) private var model
+    @State private var sharing = false
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
                 band
+                Button("Share this workout", systemImage: "square.and.arrow.up") { sharing = true }
+                    .buttonStyle(.secondary)
+                    .padding([.horizontal, .top], 16)
                 notes
+                SummaryComparison(session: session)
             }
         }
         .safeAreaInset(edge: .bottom) {
@@ -92,6 +97,7 @@ struct WorkoutSummaryView: View {
                 .background(Color(.systemBackground))
         }
         .background(Color(.systemBackground))
+        .sheet(isPresented: $sharing) { WorkoutShareSheet(session: session) }
     }
 
     private var band: some View {

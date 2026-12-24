@@ -16,6 +16,7 @@ struct SessionDetailView: View {
     @State private var removed: HistoryRemovedSet?
     @State private var records: [PersonalRecord] = []
     @State private var confirmingDelete = false
+    @State private var sharing = false
     @State private var problem: Problem?
     @FocusState private var noteFocused: Bool
 
@@ -46,6 +47,7 @@ struct SessionDetailView: View {
             } else {
                 recordSection
                 reviewSection(session)
+                ComparisonSection(session: session)
             }
             ForEach(session.exercises) { entry in exercise(entry) }
             if editing { editNotes(session) } else { readNotes(session) }
@@ -57,9 +59,13 @@ struct SessionDetailView: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
+                if !editing { Button("Share workout", systemImage: "square.and.arrow.up") { sharing = true } }
+            }
+            ToolbarItem(placement: .topBarTrailing) {
                 Button(editing ? "Done" : "Edit") { toggleEditing(session) }
             }
         }
+        .sheet(isPresented: $sharing) { WorkoutShareSheet(session: session) }
         .alert(problemTitle, isPresented: Binding(get: { problem != nil }, set: { if !$0 { problem = nil } })) {
             if problem == .busy {
                 Button("Open workout") { router.showWorkout = true }
