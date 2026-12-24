@@ -5,19 +5,20 @@ import SwiftUI
 enum WatchTheme {
     static func plate(_ a: Accent) -> Color {
         switch a {
+        case .lime: Color(red: 0.643, green: 0.949, blue: 0.039)
         case .red: Color(red: 0.84, green: 0.13, blue: 0.23)
         case .blue: Color(red: 0.16, green: 0.42, blue: 0.88)
         case .green: Color(red: 0.07, green: 0.53, blue: 0.30)
         case .yellow: Color(red: 0.96, green: 0.74, blue: 0.04)
         }
     }
-    static func onAccent(_ a: Accent) -> Color { a == .yellow ? .black : .white }
+    static func onAccent(_ a: Accent) -> Color { a == .yellow || a == .lime ? .black : .white }
     static let field = Color(white: 0.16)
 }
 extension Font {
-    static func plate(_ style: Font.TextStyle) -> Font { .system(style, design: .default).weight(.heavy).width(.expanded) }
+    static func plate(_ style: Font.TextStyle) -> Font { .system(style, design: .default).weight(.bold) }
 }
-private struct AccentKey: EnvironmentKey { static let defaultValue: Accent = .red }
+private struct AccentKey: EnvironmentKey { static let defaultValue: Accent = .lime }
 extension EnvironmentValues { var plateAccent: Accent { get { self[AccentKey.self] } set { self[AccentKey.self] = newValue } } }
 
 struct WatchPrimaryStyle: ButtonStyle {

@@ -5,17 +5,21 @@ import PlatewiseKit
 struct SettingsView: View {
     var body: some View {
         Form {
-            SettingsWeights()
-            SettingsTraining()
-            SettingsWorkouts()
-            SettingsHealthApp()
-            SettingsHeartZones()
-            SettingsAlertsAndWatch()
-            SettingsHealthAnswers()
-            SettingsData()
-            SettingsDelete()
-            SettingsAbout()
+            Group {
+                SettingsWeights()
+                SettingsTraining()
+                SettingsWorkouts()
+                SettingsHealthApp()
+                SettingsHeartZones()
+                SettingsAlertsAndWatch()
+                SettingsHealthAnswers()
+                SettingsData()
+                SettingsDelete()
+                SettingsAbout()
+            }
+            .listRowBackground(Theme.card)
         }
+        .appScreen()
         .navigationTitle("Settings")
         .navigationBarTitleDisplayMode(.inline)
     }
@@ -76,6 +80,7 @@ private struct SettingsWeights: View {
 
 private struct SettingsTraining: View {
     @Environment(AppModel.self) private var model
+    @AppStorage(Appearance.key) private var appearance: Appearance = .dark
 
     var body: some View {
         Section("Training") {
@@ -84,7 +89,7 @@ private struct SettingsTraining: View {
                 Text("Muscle").tag(Goal.muscle)
                 Text("General").tag(Goal.general)
             }
-            Picker("Workouts per week", selection: model.setting(\.daysPerWeek, 3)) {
+            Picker("Workouts per Week", selection: model.setting(\.daysPerWeek, 3)) {
                 ForEach([2, 3, 4, 5, 6], id: \.self) { (n: Int) in Text("\(n)").tag(n) }
             }
             TrainingDaysLink()
@@ -96,8 +101,14 @@ private struct SettingsTraining: View {
         } footer: {
             Text("The exercise picker shows what you can do with these.")
         }
-        Section("Color") {
-            Picker("App color", selection: accent) {
+        Section("Look") {
+            Picker("Appearance", selection: $appearance) {
+                Text("Dark").tag(Appearance.dark)
+                Text("Light").tag(Appearance.light)
+                Text("Match iPhone").tag(Appearance.system)
+            }
+            Picker("Highlight Color", selection: accent) {
+                Text("Lime").tag(Accent.lime)
                 Text("Red").tag(Accent.red)
                 Text("Blue").tag(Accent.blue)
                 Text("Green").tag(Accent.green)
@@ -107,7 +118,7 @@ private struct SettingsTraining: View {
     }
 
     private var accent: Binding<Accent> {
-        Binding(get: { model.profile?.accent ?? .red }, set: { new in model.updateProfile { $0.accent = new } })
+        Binding(get: { model.profile?.accent ?? .lime }, set: { new in model.updateProfile { $0.accent = new } })
     }
 }
 
@@ -115,7 +126,7 @@ private struct SettingsWorkouts: View {
     @Environment(AppModel.self) private var model
 
     var body: some View {
-        Section("During workouts") {
+        Section("During Workouts") {
             Toggle(isOn: model.setting(\.sound, true)) {
                 VStack(alignment: .leading) {
                     Text("Sound")
@@ -126,7 +137,7 @@ private struct SettingsWorkouts: View {
             NavigationLink {
                 WeightSuggestionsView()
             } label: {
-                LabeledContent("Weight suggestions", value: model.profile?.suggestWeights == false ? "Off" : "On")
+                LabeledContent("Weight Suggestions", value: model.profile?.suggestWeights == false ? "Off" : "On")
             }
             Toggle(isOn: model.setting(\.deloads, true)) {
                 VStack(alignment: .leading) {

@@ -107,7 +107,7 @@ private struct StretchSetup: View {
                 .buttonStyle(.primary)
                 .padding(.horizontal, 16)
                 .padding(.vertical, 8)
-                .background(Color(.systemBackground))
+                .background(Theme.background)
         }
     }
 
@@ -200,7 +200,7 @@ private struct StretchPlayer: View {
 
     private func band(_ step: StretchStep, _ p: StretchTimer.Position) -> some View {
         let seconds: Double = p.left.rounded(.up)
-        return Band {
+        return VStack(alignment: .leading, spacing: 12) {
             VStack(alignment: .leading, spacing: 4) {
                 Text(step.stretch.name).font(.plate(.title)).accessibilityAddTraits(.isHeader)
                 if let side = step.side { Text(side.label).font(.headline) }
@@ -214,6 +214,9 @@ private struct StretchPlayer: View {
                 .accessibilityLabel("\(plural(Int(seconds), "second")) left")
                 .accessibilityAddTraits(.updatesFrequently)
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .card()
+        .padding([.horizontal, .top], 16)
     }
 
     private func state(_ p: StretchTimer.Position) -> String {
@@ -242,7 +245,7 @@ private struct StretchPlayer: View {
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 8)
-        .background(Color(.systemBackground))
+        .background(Theme.background)
     }
     private var backButton: some View {
         Button("Back") { timer.back(); refresh() }.buttonStyle(.secondary)
@@ -256,16 +259,17 @@ private struct StretchPlayer: View {
 
     private var done: some View {
         ScrollView {
-            Band {
-                Text(kind.doneTitle).font(.plate(.largeTitle)).accessibilityAddTraits(.isHeader)
-            }
+            Text(kind.doneTitle).font(.plate(.largeTitle)).accessibilityAddTraits(.isHeader)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .card()
+                .padding(16)
         }
         .safeAreaInset(edge: .bottom) {
             Button("Done", action: onDone)
                 .buttonStyle(.primary)
                 .padding(.horizontal, 16)
                 .padding(.vertical, 8)
-                .background(Color(.systemBackground))
+                .background(Theme.background)
         }
     }
 

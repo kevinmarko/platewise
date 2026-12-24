@@ -66,11 +66,15 @@ struct WorkoutExerciseList: View {
     var body: some View {
         NavigationStack {
             List {
-                ForEach(entries) { entry in row(entry) }
-                    .onMove { from, to in model.moveInWorkout(from: from, to: to) }
-                Button { picking = true } label: { Label("Add exercise", systemImage: "plus") }
-                    .frame(minHeight: 44)
+                Group {
+                    ForEach(entries) { entry in row(entry) }
+                        .onMove { from, to in model.moveInWorkout(from: from, to: to) }
+                    Button { picking = true } label: { Label("Add Exercise", systemImage: "plus") }
+                        .frame(minHeight: 44)
+                }
+                .listRowBackground(Theme.card)
             }
+            .appScreen()
             .listStyle(.plain)
             .navigationTitle("Exercises")
             .navigationBarTitleDisplayMode(.inline)
@@ -80,13 +84,13 @@ struct WorkoutExerciseList: View {
             }
         }
         .sheet(isPresented: $picking) {
-            ExercisePicker(title: "Add exercises", multi: true) { list in
+            ExercisePicker(title: "Add Exercises", multi: true) { list in
                 picking = false
                 onAdd(list)
             }
         }
         .confirmationDialog("Remove exercise?", isPresented: Binding<Bool>(get: { removing != nil }, set: { if !$0 { removing = nil } }), titleVisibility: .visible) {
-            Button("Remove exercise", role: .destructive) {
+            Button("Remove Exercise", role: .destructive) {
                 if let removing { model.removeFromWorkout(removing.id) }
                 removing = nil
             }
@@ -145,20 +149,24 @@ struct WorkoutSwapSheet: View {
     var body: some View {
         NavigationStack {
             List {
-                if entry.sets.contains(where: \.done) {
-                    Text("The sets you logged stay in this workout.").foregroundStyle(.secondary)
+                Group {
+                    if entry.sets.contains(where: \.done) {
+                        Text("The sets you logged stay in this workout.").foregroundStyle(.secondary)
+                    }
+                    ForEach(substitutes, id: \.exercise.id) { item in row(item) }
+                    Button { picking = true } label: { Label("Choose from all exercises", systemImage: "magnifyingglass") }
+                        .frame(minHeight: 44)
                 }
-                ForEach(substitutes, id: \.exercise.id) { item in row(item) }
-                Button { picking = true } label: { Label("Choose from all exercises", systemImage: "magnifyingglass") }
-                    .frame(minHeight: 44)
+                .listRowBackground(Theme.card)
             }
+            .appScreen()
             .listStyle(.plain)
             .navigationTitle("Swap \(model.name(entry.exerciseId))")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } } }
         }
         .sheet(isPresented: $picking) {
-            ExercisePicker(title: "Swap exercise", multi: false) { list in
+            ExercisePicker(title: "Swap Exercise", multi: false) { list in
                 picking = false
                 if let first = list.first { onSwap(first) }
             }
@@ -190,12 +198,16 @@ struct WorkoutNoteSheet: View {
     var body: some View {
         NavigationStack {
             Form {
-                Section("Note for \(name)") {
-                    TextField("Seat height, grip, how it felt", text: $note, axis: .vertical)
-                        .lineLimit(3...8)
-                        .focused($typing)
+                Group {
+                    Section("Note for \(name)") {
+                        TextField("Seat height, grip, how it felt", text: $note, axis: .vertical)
+                            .lineLimit(3...8)
+                            .focused($typing)
+                    }
                 }
+                .listRowBackground(Theme.card)
             }
+            .appScreen()
             .navigationTitle("Note")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

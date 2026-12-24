@@ -26,44 +26,48 @@ struct CustomExerciseForm: View {
 
     var body: some View {
         Form {
-            Section("Name") {
-                TextField("Name", text: $name)
-            }
-            Section {
-                Picker("Movement", selection: $pattern) {
-                    ForEach(Pattern.allCases, id: \.self) { Text($0.label).tag($0) }
+            Group {
+                Section("Name") {
+                    TextField("Name", text: $name)
                 }
-                Picker("Main muscle", selection: $muscle) {
-                    Text("Choose a muscle").tag(Muscle?.none)
-                    ForEach(Muscle.allCases, id: \.self) { Text($0.label).tag(Muscle?.some($0)) }
+                Section {
+                    Picker("Movement", selection: $pattern) {
+                        ForEach(Pattern.allCases, id: \.self) { Text($0.label).tag($0) }
+                    }
+                    Picker("Main muscle", selection: $muscle) {
+                        Text("Choose a Muscle").tag(Muscle?.none)
+                        ForEach(Muscle.allCases, id: \.self) { Text($0.label).tag(Muscle?.some($0)) }
+                    }
+                }
+                Section("Equipment needed") {
+                    ForEach(Equipment.allCases, id: \.self) { item in
+                        Toggle(item.label, isOn: owns(item))
+                    }
+                }
+                Section {
+                    Picker("How you enter weight", selection: $loading) {
+                        Text("Barbell with plates").tag(Loading.barbell)
+                        Text("Weight in each hand").tag(Loading.perHand)
+                        Text("Machine or cable stack").tag(Loading.stack)
+                        Text("Bodyweight, plus added weight").tag(Loading.bodyweight)
+                        Text("One weight").tag(Loading.single)
+                    }
+                    Picker("Each set counts", selection: $measure) {
+                        Text("Reps").tag(Measure.reps)
+                        Text("Seconds").tag(Measure.seconds)
+                    }
+                    // Changing it would turn logged reps into seconds.
+                    .disabled(editing.map { model.isUsed($0.id) } ?? false)
+                }
+                Section("Your cues, one per line (optional)") {
+                    TextField("Cues", text: $cues, axis: .vertical)
+                        .lineLimit(3...8)
                 }
             }
-            Section("Equipment needed") {
-                ForEach(Equipment.allCases, id: \.self) { item in
-                    Toggle(item.label, isOn: owns(item))
-                }
-            }
-            Section {
-                Picker("How you enter weight", selection: $loading) {
-                    Text("Barbell with plates").tag(Loading.barbell)
-                    Text("Weight in each hand").tag(Loading.perHand)
-                    Text("Machine or cable stack").tag(Loading.stack)
-                    Text("Bodyweight, plus added weight").tag(Loading.bodyweight)
-                    Text("One weight").tag(Loading.single)
-                }
-                Picker("Each set counts", selection: $measure) {
-                    Text("Reps").tag(Measure.reps)
-                    Text("Seconds").tag(Measure.seconds)
-                }
-                // Changing it would turn logged reps into seconds.
-                .disabled(editing.map { model.isUsed($0.id) } ?? false)
-            }
-            Section("Your cues, one per line (optional)") {
-                TextField("Cues", text: $cues, axis: .vertical)
-                    .lineLimit(3...8)
-            }
+            .listRowBackground(Theme.card)
         }
-        .navigationTitle(editing == nil ? "Create exercise" : "Edit exercise")
+        .appScreen()
+        .navigationTitle(editing == nil ? "Create Exercise" : "Edit exercise")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Save") { save() } } }
         .alert("Not yet", isPresented: Binding(get: { problem != nil }, set: { if !$0 { problem = nil } })) {

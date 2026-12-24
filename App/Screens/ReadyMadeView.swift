@@ -7,7 +7,7 @@ struct ReadyMadeView: View {
     let onUse: (Routine) -> Void
     /// The unsaved profile during setup. Leave nil once a profile exists.
     var draft: Binding<Profile>?
-    /// "Make my own routine" when no routine can be offered. Without it the sheet only closes.
+    /// "Make My Own Routine" when no routine can be offered. Without it the sheet only closes.
     var onOwn: (() -> Void)?
 
     init(onUse: @escaping (Routine) -> Void, draft: Binding<Profile>? = nil, onOwn: (() -> Void)? = nil) {
@@ -144,7 +144,7 @@ struct ReadyMadeView: View {
             ForEach(screening.messages, id: \.self) { (m: String) in Text(reword(m)) }
             Text("You can still make your own routine and log your workouts.")
             if let onOwn {
-                Button("Make my own routine") { dismiss(); onOwn() }.buttonStyle(.secondary)
+                Button("Make My Own Routine") { dismiss(); onOwn() }.buttonStyle(.secondary)
             }
             Button("Answer the health questions again") {
                 askHealth = true
@@ -163,7 +163,7 @@ struct ReadyMadeView: View {
             if failed {
                 Text("We couldn’t make a routine from these answers. Go back and change them, or make your own.")
                 if let onOwn {
-                    Button("Make my own routine") { dismiss(); onOwn() }.buttonStyle(.secondary)
+                    Button("Make My Own Routine") { dismiss(); onOwn() }.buttonStyle(.secondary)
                 }
             }
             if let routine = built { routinePreview(routine) }
@@ -231,7 +231,7 @@ struct ReadyMadeView: View {
                 Button("A clinician has cleared me", action: clear).buttonStyle(.primary)
             }
         } else if !failed {
-            Button("Use this routine", action: use).buttonStyle(.primary).disabled(built == nil)
+            Button("Use This Routine", action: use).buttonStyle(.primary).disabled(built == nil)
         }
     }
 

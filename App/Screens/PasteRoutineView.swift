@@ -27,13 +27,17 @@ struct PasteRoutineView: View {
     var body: some View {
         NavigationStack {
             List {
-                textSection
-                DescribeRoutineSection { draft in
-                    fixes = [:]
-                    drafted = draft
+                Group {
+                    textSection
+                    DescribeRoutineSection { draft in
+                        fixes = [:]
+                        drafted = draft
+                    }
+                    preview
                 }
-                preview
+                .listRowBackground(Theme.card)
             }
+            .appScreen()
             .listStyle(.insetGrouped)
             .scrollDismissesKeyboard(.interactively)
             .navigationTitle("Type or paste")
@@ -113,7 +117,7 @@ struct PasteRoutineView: View {
             }
             .padding(.horizontal, 16)
             .padding(.vertical, 8)
-            .background(Color(.systemBackground))
+            .background(Theme.background)
         }
     }
 

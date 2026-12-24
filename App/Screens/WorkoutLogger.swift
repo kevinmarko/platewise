@@ -122,7 +122,7 @@ struct WorkoutLogger: View {
         .onAppear { memory.open(session.id) }
         .sheet(item: $sheet) { which in sheetView(which) }
         .confirmationDialog("Remove exercise?", isPresented: $confirmRemove, titleVisibility: .visible) {
-            Button("Remove exercise", role: .destructive) { if let c = current { remove(c.entry) } }
+            Button("Remove Exercise", role: .destructive) { if let c = current { remove(c.entry) } }
         } message: {
             Text("This also deletes the sets you logged for it.")
         }
@@ -178,7 +178,7 @@ struct WorkoutLogger: View {
             VStack(spacing: 16) {
                 Text("No exercises yet").font(.plate(.title2))
                 Text("Add your first one to start logging.").foregroundStyle(.secondary)
-                Button("Add exercise") { sheet = .pickAdd }.buttonStyle(.primary)
+                Button("Add Exercise") { sheet = .pickAdd }.buttonStyle(.primary)
             }
             .multilineTextAlignment(.center)
             .padding(24)
@@ -188,20 +188,26 @@ struct WorkoutLogger: View {
     private func exerciseList(_ c: WorkoutCurrent) -> some View {
         ScrollViewReader { proxy in
             List {
-                WorkoutBand(current: c, number: number(c.entry), count: session.exercises.count,
-                            onLoad: { sheet = .plates }, onList: { sheet = .list },
-                            onHowTo: { memory.select(c.entry.id, set: memory.setId); sheet = .cues }) { menu(c) }
-                    .listRowInsets(EdgeInsets())
-                    .listRowSeparator(.hidden)
-                if !roomy {
-                    WorkoutRestRow().listRowSeparator(.hidden)
-                    if c.set != nil { inputs(c).listRowSeparator(.hidden) }
+                Group {
+                    WorkoutBand(current: c, number: number(c.entry), count: session.exercises.count,
+                                onLoad: { sheet = .plates }, onList: { sheet = .list },
+                                onHowTo: { memory.select(c.entry.id, set: memory.setId); sheet = .cues }) { menu(c) }
+                    if !roomy {
+                        WorkoutRestRow().listRowSeparator(.hidden)
+                        if c.set != nil { inputs(c).listRowSeparator(.hidden) }
+                    }
+                    Section("Sets") {
+                        ForEach(c.entry.sets) { s in row(c, s) }
+                    }
+                    notes(c)
                 }
-                notes(c)
-                ForEach(c.entry.sets) { s in row(c, s) }
+                .listRowBackground(Theme.card)
             }
-            .listStyle(.plain)
+            .appScreen()
+            .listStyle(.insetGrouped)
             .scrollDismissesKeyboard(.interactively)
+            // Also on arrival, so a workout picked up again shows where it was.
+            .onAppear { if roomy, let id = c.set?.id { proxy.scrollTo(id) } }
             .onChange(of: c.set?.id) { _, id in
                 if roomy, let id { proxy.scrollTo(id) }
             }
@@ -242,7 +248,7 @@ struct WorkoutLogger: View {
             memory.select(c.entry.id, set: s.id)
         }
         .id(s.id)
-        .listRowBackground(on ? Color(.secondarySystemFill) : Color(.systemBackground))
+        .listRowBackground(on ? Theme.field : Theme.card)
         .swipeActions(edge: .trailing) {
             Button(role: .destructive) { removeSet(c.entry, s) } label: { Label("Delete", systemImage: "trash") }
         }
@@ -262,7 +268,7 @@ struct WorkoutLogger: View {
         } label: {
             Label(s.pain == true ? "Remove pain flag" : "Flag pain", systemImage: "exclamationmark.triangle")
         }
-        Button(role: .destructive) { removeSet(entry, s) } label: { Label("Delete set", systemImage: "trash") }
+        Button(role: .destructive) { removeSet(entry, s) } label: { Label("Delete Set", systemImage: "trash") }
     }
 
     private func removeSet(_ entry: SessionExercise, _ s: SetLog) {
@@ -277,18 +283,18 @@ struct WorkoutLogger: View {
         let id: String = c.entry.id
         let flagged: Bool = c.entry.sets.contains { $0.pain == true }
         return Menu {
-            Button { memory.select(id); sheet = .swap } label: { Label("Swap exercise", systemImage: "arrow.left.arrow.right") }
-            Button { model.addSet(id); memory.select(id) } label: { Label("Add set", systemImage: "plus") }
-            Button { model.addWarmup(id); memory.select(id) } label: { Label("Add warm-up set", systemImage: "plus") }
+            Button { memory.select(id); sheet = .swap } label: { Label("Swap Exercise", systemImage: "arrow.left.arrow.right") }
+            Button { model.addSet(id); memory.select(id) } label: { Label("Add Set", systemImage: "plus") }
+            Button { model.addWarmup(id); memory.select(id) } label: { Label("Add Warm-up Set", systemImage: "plus") }
             Button { memory.select(id); sheet = .note } label: { Label(c.entry.note == nil ? "Add note" : "Edit note", systemImage: "note.text") }
             if c.exercise != nil {
-                Button { memory.select(id); sheet = .cues } label: { Label("How to do it", systemImage: "info.circle") }
+                Button { memory.select(id); sheet = .cues } label: { Label("How to Do It", systemImage: "info.circle") }
             }
             Button { togglePain(c.entry) } label: { Label(flagged ? "Remove pain flag" : "Flag pain", systemImage: "exclamationmark.triangle") }
             Button(role: .destructive) {
                 memory.select(id)
                 if c.entry.sets.contains(where: \.done) { confirmRemove = true } else { remove(c.entry) }
-            } label: { Label("Remove exercise", systemImage: "trash") }
+            } label: { Label("Remove Exercise", systemImage: "trash") }
         } label: {
             Image(systemName: "ellipsis")
                 .font(.title2.weight(.bold))
@@ -330,7 +336,7 @@ struct WorkoutLogger: View {
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 10)
-        .background(Color(.systemBackground))
+        .background(Theme.background)
         .overlay(alignment: .top) { Divider() }
     }
 
@@ -357,7 +363,7 @@ struct WorkoutLogger: View {
                     VStack(spacing: 10) { editButtons(c, set) }
                 }
             } else {
-                Button { log(c, set) } label: { Label("Log set", systemImage: "checkmark") }
+                Button { log(c, set) } label: { Label("Log Set", systemImage: "checkmark") }
                     .buttonStyle(.primary)
                     .disabled(c.reps <= 0)
             }
@@ -365,19 +371,19 @@ struct WorkoutLogger: View {
             if let next = WorkoutLogic.nextUp(session) {
                 Button("Next: \(model.name(next.exerciseId))") { memory.select(nil) }.buttonStyle(.primary)
             } else {
-                Button("Finish workout", action: onFinish).buttonStyle(.primary)
+                Button("Finish Workout", action: onFinish).buttonStyle(.primary)
             }
-            Button("Add set") { model.addSet(c.entry.id); memory.select(c.entry.id) }.buttonStyle(.secondary)
+            Button("Add Set") { model.addSet(c.entry.id); memory.select(c.entry.id) }.buttonStyle(.secondary)
         }
     }
 
     @ViewBuilder private func editButtons(_ c: WorkoutCurrent, _ set: SetLog) -> some View {
-        Button("Mark not done") {
+        Button("Mark Not Done") {
             model.unlogSet(c.entry.id, set.id)
             memory.select(c.entry.id, set: set.id)
         }
         .buttonStyle(.secondary)
-        Button("Save changes") { save(c, set) }.buttonStyle(.primary)
+        Button("Save Changes") { save(c, set) }.buttonStyle(.primary)
     }
 
     private func save(_ c: WorkoutCurrent, _ set: SetLog) {
@@ -420,7 +426,7 @@ struct WorkoutLogger: View {
                                 onSelect: { id in memory.select(id); sheet = nil },
                                 onAdd: add)
         } else if which == .pickAdd {
-            ExercisePicker(title: "Add exercises", multi: true) { list in add(list) }
+            ExercisePicker(title: "Add Exercises", multi: true) { list in add(list) }
         } else if let c = current {
             if which == .plates {
                 WorkoutPlatesSheet(exercise: c.exercise, weightKg: c.weightKg)

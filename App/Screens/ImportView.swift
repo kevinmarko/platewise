@@ -98,20 +98,24 @@ struct ImportView: View {
 
     private func preview(_ plan: WorkoutImport.Plan) -> some View {
         Form {
-            summary(plan)
-            if plan.unitAssumed { unitSection }
-            if plan.dateOrderAssumed { dateSection }
-            names("Check these", plan.unsure, footer: "These could be an exercise you know. Tap one to choose, or leave it to create a new exercise.")
-            names("New exercises", plan.unknown, footer: "Not in the library. Tap one if it should be an existing exercise.")
-            names("Matched", plan.matched, footer: nil)
+            Group {
+                summary(plan)
+                if plan.unitAssumed { unitSection }
+                if plan.dateOrderAssumed { dateSection }
+                names("Check these", plan.unsure, footer: "These could be an exercise you know. Tap one to choose, or leave it to create a new exercise.")
+                names("New exercises", plan.unknown, footer: "Not in the library. Tap one if it should be an existing exercise.")
+                names("Matched", plan.matched, footer: nil)
+            }
+            .listRowBackground(Theme.card)
         }
+        .appScreen()
         .safeAreaInset(edge: .bottom) {
             if !plan.workouts.isEmpty {
                 Button("Import \(plural(plan.workouts.count, "workout"))") { save(plan) }
                     .buttonStyle(.primary)
                     .padding(.horizontal, 16)
                     .padding(.vertical, 8)
-                    .background(Color(.systemBackground))
+                    .background(Theme.background)
             }
         }
     }

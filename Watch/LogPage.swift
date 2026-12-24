@@ -37,7 +37,7 @@ struct LogPage: View {
         } else {
             VStack(spacing: 10) {
                 Text("No exercises yet").font(.headline)
-                Button("Add exercise") { adding = true }.buttonStyle(.primary)
+                Button("Add Exercise") { adding = true }.buttonStyle(.primary)
             }
         }
     }

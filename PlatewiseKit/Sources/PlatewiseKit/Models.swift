@@ -17,7 +17,7 @@ public enum SetType: String, Codable, CaseIterable, Sendable { case warmup, work
 /// How weight is entered. perHand = one dumbbell; bodyweight = added load.
 public enum Loading: String, Codable, CaseIterable, Sendable { case barbell, perHand = "per-hand", stack, bodyweight, single }
 public enum Measure: String, Codable, CaseIterable, Sendable { case reps, seconds }
-public enum Accent: String, Codable, CaseIterable, Sendable { case red, blue, green, yellow }
+public enum Accent: String, Codable, CaseIterable, Sendable { case lime, red, blue, green, yellow }
 
 public struct Exercise: Codable, Identifiable, Hashable, Sendable {
     public var id: String

@@ -109,12 +109,12 @@ struct ProgressMuscleRow: View {
             let unit = geo.size.width / CGFloat(scale)
             ZStack(alignment: .leading) {
                 Rectangle()
-                    .fill(Color(.secondarySystemFill))
+                    .fill(Theme.field)
                     .overlay { Rectangle().strokeBorder(Color.secondary, lineWidth: 1) }
                     .frame(width: max(0, CGFloat(high - low) * unit), height: 20)
                     .offset(x: CGFloat(low) * unit)
                 Capsule()
-                    .fill(Theme.plate(accent))
+                    .fill(Theme.mark(accent))
                     .frame(width: max(0, CGFloat(volume.sets) * unit), height: 10)
             }
             .frame(width: geo.size.width, height: 20, alignment: .leading)

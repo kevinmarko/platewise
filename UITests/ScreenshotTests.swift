@@ -23,8 +23,8 @@ final class ScreenshotTests: ScreenTestCase {
     @MainActor private func more(_ style: String, _ extra: [String]) {
         launch(["-demo"] + extra)
         openTab("Routines")
-        tap(button("New routine"))
-        tap(button("Type or paste a routine"))
+        tap(button("New Routine"))
+        tap(button("Type or Paste a Routine"))
         let box = app.textViews.firstMatch
         expect(box, "the text box")
         box.tap()
@@ -37,7 +37,7 @@ final class ScreenshotTests: ScreenTestCase {
 
         launch(["-demo"] + extra)
         openTab("Routines")
-        tap(button("Exercise library"))
+        tap(button("Exercise Library"))
         attach("\(style)-22-library")
         tap(button(startingWith: "Barbell back squat"))
         attach("\(style)-23-exercise")
@@ -53,7 +53,7 @@ final class ScreenshotTests: ScreenTestCase {
         }
         openTab("Today")
         tap(button("Settings"))
-        tap(button(startingWith: "Weight suggestions"))
+        tap(button(startingWith: "Weight Suggestions"))
         attach("\(style)-28-suggestions")
     }
 
@@ -69,7 +69,7 @@ final class ScreenshotTests: ScreenTestCase {
         app.terminate()
 
         launch(["-demo"] + extra)
-        expect(button("Start workout"), "Today")
+        expect(button("Start Workout"), "Today")
         attach("\(style)-04-today")
 
         openTab("Routines")
@@ -77,9 +77,12 @@ final class ScreenshotTests: ScreenTestCase {
         tap(button("Options for Upper body"))
         tap(button("Edit"))
         attach("\(style)-06-routine-editor")
-        tap(button("Add exercises"))
+        tap(button("Add Exercises"))
         attach("\(style)-07-exercise-picker")
         tap(button("Cancel"))
+
+        openTab("Explore")
+        attach("\(style)-07b-explore")
 
         openTab("History")
         attach("\(style)-08-history")
@@ -98,15 +101,15 @@ final class ScreenshotTests: ScreenTestCase {
         attach("\(style)-13-settings-more")
         tap(app.navigationBars.buttons.element(boundBy: 0))
 
-        tap(button("Start workout"))
-        expect(button("Log set"), "the workout screen")
+        tap(button("Start Workout"))
+        expect(button("Log Set"), "the workout screen")
         attach("\(style)-14-workout")
-        tap(button("Log set"))
+        tap(button("Log Set"))
         attach("\(style)-15-workout-resting")
         tap(button("Finish"))
         attach("\(style)-16-finish")
         tap(app.buttons["confirmFinish"])
-        expect(app.staticTexts["Workout saved"], "the summary")
+        expect(app.staticTexts["Workout Saved"], "the summary")
         attach("\(style)-17-summary")
     }
 }

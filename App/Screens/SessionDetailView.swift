@@ -41,19 +41,23 @@ struct SessionDetailView: View {
 
     private func list(_ session: Session) -> some View {
         List {
-            header(session)
-            if editing {
-                timeSection(session)
-            } else {
-                recordSection
-                reviewSection(session)
-                ComparisonSection(session: session)
-                HeartZonesSection(time: session.heartZones)
+            Group {
+                header(session)
+                if editing {
+                    timeSection(session)
+                } else {
+                    recordSection
+                    reviewSection(session)
+                    ComparisonSection(session: session)
+                    HeartZonesSection(time: session.heartZones)
+                }
+                ForEach(session.exercises) { entry in exercise(entry) }
+                if editing { editNotes(session) } else { readNotes(session) }
+                actions(session)
             }
-            ForEach(session.exercises) { entry in exercise(entry) }
-            if editing { editNotes(session) } else { readNotes(session) }
-            actions(session)
+            .listRowBackground(Theme.card)
         }
+        .appScreen()
         .listStyle(.insetGrouped)
         .scrollDismissesKeyboard(.interactively)
         .navigationTitle(session.name)
@@ -69,7 +73,7 @@ struct SessionDetailView: View {
         .sheet(isPresented: $sharing) { WorkoutShareSheet(session: session) }
         .alert(problemTitle, isPresented: Binding(get: { problem != nil }, set: { if !$0 { problem = nil } })) {
             if problem == .busy {
-                Button("Open workout") { router.showWorkout = true }
+                Button("Open Workout") { router.showWorkout = true }
                 Button("Cancel", role: .cancel) {}
             } else {
                 Button("OK", role: .cancel) {}
@@ -156,7 +160,7 @@ struct SessionDetailView: View {
                     Button("Undo delete set", systemImage: "arrow.uturn.backward") { restore(removed) }
                         .frame(minHeight: 44)
                 }
-                Button("Add set", systemImage: "plus") { addSet(entry.id) }
+                Button("Add Set", systemImage: "plus") { addSet(entry.id) }
                     .frame(minHeight: 44)
                     .accessibilityLabel("Add set to \(model.name(entry.exerciseId))")
             }
@@ -235,13 +239,13 @@ struct SessionDetailView: View {
             if editing {
                 Button("Done editing") { toggleEditing(session) }.buttonStyle(.primary)
             } else {
-                Button("Repeat this workout") { repeatWorkout() }.buttonStyle(.primary)
+                Button("Repeat This Workout") { repeatWorkout() }.buttonStyle(.primary)
             }
-            Button("Delete workout", systemImage: "trash", role: .destructive) { confirmingDelete = true }
+            Button("Delete Workout", systemImage: "trash", role: .destructive) { confirmingDelete = true }
                 .buttonStyle(.borderless)
                 .frame(minHeight: 44)
                 .confirmationDialog("Delete this workout?", isPresented: $confirmingDelete, titleVisibility: .visible) {
-                    Button("Delete workout", role: .destructive) { delete() }
+                    Button("Delete Workout", role: .destructive) { delete() }
                 } message: {
                     Text("Its sets and records are removed. You cannot undo this.")
                 }

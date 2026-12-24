@@ -142,6 +142,8 @@ jobs:
             grep -E "error:|error -|: fatal|Fatal error|Testing failed|\*\* [A-Z ]*FAILED|Test [Cc]ase .* failed|Executed .* with [1-9][0-9]* failure" "$log" \
               | awk '!seen[$0]++' | head -200 | sed "s|^|$(basename "$log"): |"
           done > "$out/errors.txt" || true
+          # Also as annotations, which can be read through the API when logs and artifacts cannot.
+          head -10 "$out/errors.txt" | cut -c1-900 | sed 's/%/%25/g; s|^|::error::|'
           [ -s "$out/errors.txt" ] || echo "No errors found in the logs." > "$out/errors.txt"
           { echo '### Errors'; echo '```'; head -60 "$out/errors.txt"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
 
