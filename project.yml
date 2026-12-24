@@ -46,6 +46,7 @@ targets:
         ITSAppUsesNonExemptEncryption: false
         NSHealthUpdateUsageDescription: Platewise saves your finished workouts to Apple Health.
         NSHealthShareUsageDescription: Platewise shows your heart rate during workouts on Apple Watch.
+        NSPhotoLibraryAddUsageDescription: Platewise adds a workout picture to your photos when you choose to save it.
   PlatewiseWidgets:
     type: app-extension
     platform: iOS

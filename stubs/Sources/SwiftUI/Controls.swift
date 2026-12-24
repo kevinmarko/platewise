@@ -348,6 +348,9 @@ extension URL: Transferable {}
 extension Data: Transferable {}
 extension Image: Transferable {}
 public struct SharePreview<Image: Transferable, Icon: Transferable>: Sendable {}
+extension SharePreview where Icon == Never {
+    public init<S: StringProtocol>(_ title: S, image: Image) { fatalError() }
+}
 extension SharePreview where Image == Never, Icon == Never {
     public init(_ titleKey: LocalizedStringKey) { fatalError() }
     @_disfavoredOverload public init<S: StringProtocol>(_ title: S) { fatalError() }
