@@ -81,6 +81,7 @@ struct WorkoutSummaryView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
                 band
+                CoolDownButton(session: session)
                 notes
             }
         }
