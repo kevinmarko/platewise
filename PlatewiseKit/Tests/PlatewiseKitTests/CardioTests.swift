@@ -269,6 +269,13 @@ final class CardioTests: XCTestCase {
         let last = started("treadmill-run"); last.startStopwatch(last.active!.exercises[0].sets[0].id); last.discardWorkout(); XCTAssertNil(last.stopwatch)
     } }
 
+    func testRestoringABackupStopsTheStopwatch() throws { try MainActor.assumeIsolated {
+        let m = started("treadmill-run"); let data = try m.exportBackup()
+        m.startStopwatch(m.active!.exercises[0].sets[0].id)
+        _ = try m.importBackup(data)
+        XCTAssertNil(m.stopwatch)
+    } }
+
     func testShortcutLogsTheStopwatch() throws { try MainActor.assumeIsolated {
         let m = started("treadmill-run"), id = m.active!.exercises[0].sets[0].id
         m.startStopwatch(id, now: nowMs() - 600_000)

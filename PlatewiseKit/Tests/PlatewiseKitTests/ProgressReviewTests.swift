@@ -75,7 +75,7 @@ final class ProgressReviewTests: XCTestCase {
     func testMonthInProgressComparesWithTheSameDays() {
         let sessions = [session(11, 5, [bench(100)]), session(11, 24, [bench(100)]), session(11, 25, [bench(100)]), session(12, 2, [bench(100)])]
         let r = review(12, sessions, now: date(12, 24))
-        XCTAssertEqual(r.heading, "December so far")
+        XCTAssertEqual(r.heading, "December So Far")
         XCTAssertEqual(r.comparisonText, "December is not over, so it is compared with Nov 1 to 24.")
         XCTAssertEqual(r.totals.first?.change, "1 fewer than Nov 1 to 24")
         XCTAssertEqual(r.totals[1].change, "45 min less than Nov 1 to 24")
@@ -142,6 +142,32 @@ final class ProgressReviewTests: XCTestCase {
             "Down 10 kg of assistance since Oct 1, from 30 to 20 kg."
         ])
         XCTAssertEqual(p.items[2].sentences.count, 2, "less assistance is the best, so nothing extra to say")
+    }
+
+    func testCardioIsTimeAndDistanceNotRepsOrAHold() {
+        func run(_ seconds: Int, _ meters: Double?, done: Bool = true) -> SetLog { SetLog(weightKg: 0, reps: seconds, done: done, distanceM: meters) }
+        let p = progress(["treadmill-run", "rowing-machine"], [
+            session(10, 1, [entry("treadmill-run", [run(1200, 3000)]), entry("rowing-machine", [run(0, 1000)])]),
+            session(11, 1, [entry("treadmill-run", [run(1810, 5000)])]),
+            session(12, 1, [entry("treadmill-run", [run(1500, 4000)]), entry("rowing-machine", [run(0, 2000)])])
+        ])
+        let treadmill = p.items[0]
+        XCTAssertEqual(treadmill.metric, .cardio)
+        XCTAssertEqual(treadmill.unitName, "minutes")
+        XCTAssertEqual(treadmill.points.map(\.value), [20, 30.17, 25])
+        XCTAssertEqual(treadmill.sentences, [
+            "Up 5:00 since Oct 1: your longest time went from 20:00 to 25:00.",
+            "First: 20:00, 3 km, 6:40 /km. Latest, on Dec 1: 25:00, 4 km, 6:15 /km.",
+            "Your longest was on Nov 1: 30:10, 5 km, 6:02 /km."
+        ])
+        // Only distances were ever logged, so the distance is charted.
+        let rower = p.items[1]
+        XCTAssertEqual(rower.metric, .distance)
+        XCTAssertEqual(rower.unitName, "m")
+        XCTAssertEqual(rower.sentences, [
+            "Up 1000 m since Oct 1: your longest distance went from 1000 to 2000 m.",
+            "First: 1000 m. Latest, on Dec 1: 2000 m."
+        ])
     }
 
     func testTooLittleData() {

@@ -356,7 +356,7 @@ public final class AppModel {
         bodyMeasurements = (f.bodyMeasurements ?? []).sorted { $0.at < $1.at }; writeMeasurements()
         sessions = f.sessions.filter { $0.endedAt != nil }.sorted { $0.startedAt > $1.startedAt }; active = open.first
         active?.source = nil // it goes on here, wherever it was started
-        setRest(nil); rebuildLibrary()
+        setRest(nil); setStopwatch(nil); rebuildLibrary()
         write(p, "profile"); write(routines, "routines"); write(customExercises, "exercises"); write(bodyMetrics, "body")
         onWorkoutChange?(active, nil); onDataChange?()
         return "Restored \(plural(sessions.count, "workout")) and \(plural(routines.count, "routine"))."

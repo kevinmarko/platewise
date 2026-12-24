@@ -35,7 +35,7 @@ public struct MonthReview: Hashable, Sendable {
         public var change: String?
     }
 
-    /// "December so far" for the month in progress, else "November 2026".
+    /// "December So Far" for the month in progress, else "November 2026".
     public var heading: String
     /// Said instead of the numbers when the month has no workouts.
     public var emptyText: String?
@@ -115,7 +115,7 @@ public struct MonthReview: Hashable, Sendable {
             : words.month(beforeStart)
 
         let name = words.month(start)
-        heading = current ? "\(name) so far" : "\(name) \(calendar.component(.year, from: start))"
+        heading = current ? "\(name) So Far" : "\(name) \(calendar.component(.year, from: start))"
 
         let finished = sessions.filter { $0.endedAt != nil }
         let these = finished.filter { $0.startedAt >= start.ms && $0.startedAt < end.ms }
@@ -203,13 +203,17 @@ public struct RoutineProgress: Hashable, Sendable {
         case time
         /// Least assistance on an assisted machine; lower is more work.
         case assistance
+        /// Longest time of a run, ride or other cardio, charted in minutes.
+        case cardio
+        /// Longest distance, for cardio that was only ever logged by distance.
+        case distance
     }
     /// The best set of one workout.
     public struct Point: Identifiable, Hashable, Sendable {
         /// The session it came from.
         public var id: String
         public var at: Millis
-        /// In display units, reps or seconds.
+        /// In display units, reps, seconds or minutes.
         public var value: Double
         public var weightKg: Double
         public var setText: String
@@ -222,7 +226,7 @@ public struct RoutineProgress: Hashable, Sendable {
         public var metric: Metric
         /// What the chart shows.
         public var measureName: String
-        /// Unit for chart values: "lb", "reps" or "seconds".
+        /// Unit for chart values: "lb", "reps", "seconds", "minutes" or a distance unit.
         public var unitName: String
         /// Oldest first.
         public var points: [Point]
@@ -270,25 +274,33 @@ public struct RoutineProgress: Hashable, Sendable {
     /// nil when the measure is one this screen does not know.
     private static func item(_ ex: Exercise, _ sessions: [Session], unit: WeightUnit, now: Millis, words: DayWords) -> Item? {
         let history: [(session: Session, sets: [SetLog])] = sessions.compactMap { s in
-            let sets = s.exercises.filter { $0.exerciseId == ex.id }.flatMap(\.sets).filter { Coach.isHardSet($0) && $0.reps >= 1 }
+            // A cardio set can be a distance without a time.
+            let sets = s.exercises.filter { $0.exerciseId == ex.id }.flatMap(\.sets)
+                .filter { Coach.isHardSet($0) && ($0.reps >= 1 || (ex.isCardio && ($0.distanceM ?? 0) > 0)) }
             return sets.isEmpty ? nil : (s, sets)
         }
         let metric: Metric
-        if ex.measure == .seconds { metric = .time }
+        if ex.isCardio { metric = history.contains { $0.sets.contains { $0.reps >= 1 } } || history.isEmpty ? .cardio : .distance }
+        else if ex.measure == .seconds { metric = .time }
         else if ex.measure != .reps { return nil }
         else if Coach.isAssisted(ex) { metric = .assistance }
         else if ex.loading == .bodyweight || !history.contains(where: { $0.sets.contains { $0.weightKg > 0 } }) { metric = .reps }
         else { metric = .estimate }
 
+        let far = Cardio.distanceUnit(ex, unit)
         let points: [Point] = history.compactMap { entry in
             guard let set = best(entry.sets, metric) else { return nil }
             let value: Double = switch metric {
             case .estimate: rounded(Coach.e1rm(weightKg: set.weightKg, reps: set.reps) ?? 0, unit)
             case .reps, .time: Double(set.reps)
             case .assistance: fromKg(set.weightKg, unit)
+            // Two decimals of a minute still give back the exact seconds.
+            case .cardio: jsRound(Double(set.reps) / 60 * 100) / 100
+            case .distance: Cardio.fromMeters(set.distanceM ?? 0, far)
             }
             return Point(id: entry.session.id, at: entry.session.startedAt, value: value, weightKg: set.weightKg,
-                         setText: WorkoutShareCard.setText(set.weightKg, set.reps, ex, unit),
+                         setText: ex.isCardio ? Cardio.setText(seconds: set.reps, meters: set.distanceM, ex, unit, pace: true)
+                             : WorkoutShareCard.setText(set.weightKg, set.reps, ex, unit),
                          day: words.day(entry.session.startedAt, now: now))
         }
         let names: (String, String) = switch metric {
@@ -296,9 +308,11 @@ public struct RoutineProgress: Hashable, Sendable {
         case .reps: ("Most reps in a set", "reps")
         case .time: ("Longest set", "seconds")
         case .assistance: ("Least assistance", unit.rawValue)
+        case .cardio: ("Longest time", "minutes")
+        case .distance: ("Longest distance", far.rawValue)
         }
         return Item(id: ex.id, name: ex.name, metric: metric, measureName: names.0, unitName: names.1,
-                    points: points, sentences: sentences(points, metric, unit: unit, bodyweight: ex.loading == .bodyweight))
+                    points: points, sentences: sentences(points, metric, unit: unit, far: far, bodyweight: ex.loading == .bodyweight))
     }
 
     private static func best(_ sets: [SetLog], _ metric: Metric) -> SetLog? {
@@ -310,6 +324,8 @@ public struct RoutineProgress: Hashable, Sendable {
             }
         case .reps, .time: sets.max { ($0.reps, $0.weightKg) < ($1.reps, $1.weightKg) }
         case .assistance: sets.min { ($0.weightKg, -$0.reps) < ($1.weightKg, -$1.reps) }
+        case .cardio: sets.filter { $0.reps >= 1 }.max { ($0.reps, $0.distanceM ?? 0) < ($1.reps, $1.distanceM ?? 0) }
+        case .distance: sets.max { ($0.distanceM ?? 0) < ($1.distanceM ?? 0) }
         }
     }
 
@@ -319,7 +335,7 @@ public struct RoutineProgress: Hashable, Sendable {
         return unit == .lb ? v.rounded() : (v * 2).rounded() / 2
     }
 
-    private static func sentences(_ points: [Point], _ metric: Metric, unit: WeightUnit, bodyweight: Bool) -> [String] {
+    private static func sentences(_ points: [Point], _ metric: Metric, unit: WeightUnit, far: DistanceUnit, bodyweight: Bool) -> [String] {
         guard let a = points.first, let b = points.last else { return ["Not logged in this routine yet."] }
         if points.count == 1 { return ["Done once, on \(a.day): \(a.setText). Do it again to see a change."] }
         let d = b.value - a.value, way = d > 0 ? "Up" : "Down", size = numText(abs(d))
@@ -342,6 +358,15 @@ public struct RoutineProgress: Hashable, Sendable {
             out.append(abs(d) < 0.01
                 ? "Same assistance since \(a.day): \(from) \(u)."
                 : "\(way) \(size) \(u) of assistance since \(a.day), from \(from) to \(to) \(u).")
+        case .cardio:
+            func clock(_ minutes: Double) -> String { clockText(minutes * 60) }
+            out.append(d == 0
+                ? "Same since \(a.day): your longest time was \(clock(a.value)) then and at the latest workout."
+                : "\(way) \(clock(abs(d))) since \(a.day): your longest time went from \(clock(a.value)) to \(clock(b.value)).")
+        case .distance:
+            out.append(abs(d) < 0.01
+                ? "Same since \(a.day): your longest distance was \(from) \(far.rawValue) then and at the latest workout."
+                : "\(way) \(size) \(far.rawValue) since \(a.day): your longest distance went from \(from) to \(to) \(far.rawValue).")
         }
         out.append("First: \(a.setText). Latest, on \(b.day): \(b.setText).")
         if (metric == .reps || metric == .time) && abs(a.weightKg - b.weightKg) > 0.01 {
@@ -350,7 +375,7 @@ public struct RoutineProgress: Hashable, Sendable {
         // The first and latest workouts alone can hide a better one in between.
         let sign: Double = metric == .assistance ? -1 : 1
         if let top = points.max(by: { $0.value * sign < $1.value * sign }), top.value * sign > max(a.value * sign, b.value * sign) {
-            out.append("Your best was on \(top.day): \(top.setText).")
+            out.append("Your \(metric == .cardio || metric == .distance ? "longest" : "best") was on \(top.day): \(top.setText).")
         }
         return out
     }
