@@ -79,11 +79,16 @@ final class ScreenshotTests: ScreenTestCase {
     @MainActor private func heartZones(_ style: String, _ extra: [String]) {
         launch(["-demo"] + extra)
         guard press(button("Settings")) else { return }
-        let lastZone = anything(containing: "Zone 5, very hard")
-        // The list forgets rows that are off screen, so a hard swipe can jump over this one without ever finding it.
-        for _ in 0..<40 where !(lastZone.exists && lastZone.isHittable) { app.swipeUp(velocity: .slow) }
-        guard reach(lastZone) else { return }
+        // The zone rows are plain text, which XCTest never counts as tappable even in plain view. So stop at
+        // the picker above them, swiping gently because the list forgets rows that are off screen.
+        let picker = button(startingWith: "Maximum Heart Rate")
+        for _ in 0..<40 where !(picker.exists && picker.isHittable) { app.swipeUp(velocity: .slow) }
+        guard reach(picker) else { return }
         attach("\(style)-32-heart-zone-settings")
+        app.swipeUp(velocity: .slow)
+        attach("\(style)-32b-heart-zone-settings-more")
+        app.swipeUp(velocity: .slow)
+        attach("\(style)-32c-heart-zone-settings-end")
     }
 
     @MainActor private func pastWorkout(_ style: String, _ extra: [String]) {
