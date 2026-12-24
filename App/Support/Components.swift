@@ -116,7 +116,8 @@ struct BarbellView: View {
     private func plate(_ p: Plate, _ u: CGFloat) -> some View {
         RoundedRectangle(cornerRadius: 3 * u)
             .fill(p.color)
-            .overlay { RoundedRectangle(cornerRadius: 3 * u).strokeBorder(Color.white.opacity(0.85), lineWidth: 1.5) }
+            // A white plate needs a gray edge, or it disappears into a light card.
+            .overlay { RoundedRectangle(cornerRadius: 3 * u).strokeBorder(p.color == Theme.plateWhite ? Theme.steel : Color.white.opacity(0.85), lineWidth: 1.5) }
             .frame(width: p.wide * u, height: p.tall * u)
             .overlay {
                 if p.wide >= 16 {
