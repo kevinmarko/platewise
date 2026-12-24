@@ -88,22 +88,30 @@ final class ScreenshotTests: ScreenTestCase {
     }
 
     @MainActor private func finishSummary(_ style: String, _ extra: [String]) {
-        launch(["-demo"] + extra)
-        guard press(button("Start Workout")), press(button("Log Set")), press(button("Finish")),
-              press(app.buttons["confirmFinish"]), reach(app.staticTexts["Workout Saved"]) else { return }
+        guard finishAWorkout(extra) else { return }
         attach("\(style)-37-finish-summary")
         app.swipeUp()
         attach("\(style)-37b-finish-summary-more")
 
         // Starting over is simpler than scrolling back to the buttons at the top.
-        launch(["-demo"] + extra)
-        guard press(button("Start Workout")), press(button("Log Set")), press(button("Finish")),
-              press(app.buttons["confirmFinish"]) else { return }
+        guard finishAWorkout(extra) else { return }
         if press(button("Share This Workout")) {
             shareCard("\(style)-38-summary-share-card")
             _ = press(button("Close"))
         }
         if press(button("Cool Down")) { attach("\(style)-39-cool-down") }
+    }
+
+    /// Logs the warm-ups and one working set, so there is something to compare and share, then finishes.
+    @MainActor private func finishAWorkout(_ extra: [String]) -> Bool {
+        launch(["-demo"] + extra)
+        guard press(button("Start Workout")) else { return false }
+        for _ in 0..<4 {
+            guard press(button("Log Set")) else { return false }
+            // The app ignores a second tap within half a second.
+            Thread.sleep(forTimeInterval: 0.7)
+        }
+        return press(button("Finish")) && press(app.buttons["confirmFinish"]) && reach(app.staticTexts["Workout Saved"])
     }
 
     /// The preview is drawn after the sheet opens. The button under it shows that it is there.

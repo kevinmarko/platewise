@@ -74,7 +74,7 @@ struct WorkoutShareCardView: View {
     }
     private var exercises: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text("Top sets").font(heavy(16))
+            Text("Top Sets").font(heavy(16))
             ForEach(card.exercises.indices, id: \.self) { i in row(card.exercises[i]) }
             if card.moreExercises > 0 { more(card.moreExercises) }
         }
