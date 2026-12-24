@@ -86,6 +86,7 @@ private struct SettingsTraining: View {
             Picker("Workouts per week", selection: model.setting(\.daysPerWeek, 3)) {
                 ForEach([2, 3, 4, 5, 6], id: \.self) { (n: Int) in Text("\(n)").tag(n) }
             }
+            TrainingDaysLink()
         }
         Section {
             EquipmentPicker(equipment: model.setting(\.equipment, []))
