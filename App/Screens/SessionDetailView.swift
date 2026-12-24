@@ -114,7 +114,7 @@ struct SessionDetailView: View {
                     Label(recordText(record), systemImage: "trophy")
                 }
             } header: {
-                title("Records set")
+                title("Records Set")
             }
         }
     }
@@ -124,7 +124,7 @@ struct SessionDetailView: View {
         switch r.kind {
         case .e1rm: what = "estimated 1-rep max \(weightText(r.value, model.unit))"
         case .weight: what = "heaviest set, \(HistoryText.set(r.weightKg, r.reps, model.unit, ex))"
-        case .reps: what = "most reps, \(HistoryText.set(r.weightKg, r.reps, model.unit, ex))"
+        case .reps: what = "\(ex?.measure == .seconds ? "longest set" : "most reps"), \(HistoryText.set(r.weightKg, r.reps, model.unit, ex))"
         }
         return "\(model.name(r.exerciseId)): \(what)"
     }
