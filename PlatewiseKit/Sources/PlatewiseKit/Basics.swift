@@ -45,7 +45,14 @@ public func snapKg(_ kg: Double, _ unit: WeightUnit, step: Double, mode: SnapMod
 public func plateSizes(_ unit: WeightUnit) -> [Double] { unit == .lb ? [45, 35, 25, 10, 5, 2.5, 1.25] : [25, 20, 15, 10, 5, 2.5, 1.25, 0.5] }
 public func defaultBar(_ unit: WeightUnit) -> Double { unit == .lb ? 45 : 20 }
 /// Plates for one side, heaviest first (display units), and what cannot be loaded in total.
-public func platesPerSide(totalKg: Double, barKg: Double, unit: WeightUnit, smallestKg: Double = 0) -> (plates: [Double], leftover: Double) {
+/// With `owned` plates listed, only those are used.
+public func platesPerSide(totalKg: Double, barKg: Double, unit: WeightUnit, smallestKg: Double = 0, owned: [PlatePairs]? = nil) -> (plates: [Double], leftover: Double) {
+    if let owned, !owned.isEmpty {
+        let want = (unit == .kg ? max(0, totalKg - barKg) : max(0, totalKg - barKg) / kgPerLb) / 2
+        let best = sideLoads(owned, unit).last { $0.total <= want + 0.03 }
+        let short = want - (best?.total ?? 0)
+        return (best?.plates ?? [], short <= 0.03 ? 0 : jsRound(short * 200) / 100)
+    }
     var rem = fromKg(max(0, totalKg - barKg), unit) / 2
     var out: [Double] = []
     let least = fromKg(smallestKg, unit)

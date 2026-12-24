@@ -36,9 +36,9 @@ struct WorkoutPlatesSheet: View {
     @ViewBuilder private var content: some View {
         total
         if let exercise, let profile = model.profile, Coach.barFor(exercise, profile) > 0 {
-            let load = platesPerSide(totalKg: weightKg, barKg: profile.barKg, unit: model.unit, smallestKg: profile.smallestPlateKg)
+            let load = platesPerSide(totalKg: weightKg, barKg: profile.barKg, unit: model.unit, smallestKg: profile.smallestPlateKg, owned: profile.ownedPlates)
             Text("Total, with a \(weightText(profile.barKg, model.unit)) bar")
-            BarbellView(weightKg: weightKg, barKg: profile.barKg, unit: model.unit, smallestPlateKg: profile.smallestPlateKg, height: 130)
+            BarbellView(weightKg: weightKg, barKg: profile.barKg, unit: model.unit, smallestPlateKg: profile.smallestPlateKg, owned: profile.ownedPlates, height: 130)
             Text(load.plates.isEmpty ? "No plates. Use the empty bar." : "Each side: \(load.plates.map { numText($0) }.joined(separator: ", ")) \(model.unit.rawValue)")
                 .font(.headline)
             if load.leftover > 0 {

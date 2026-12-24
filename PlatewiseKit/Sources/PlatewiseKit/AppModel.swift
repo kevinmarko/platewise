@@ -258,7 +258,7 @@ public final class AppModel {
         guard let p = profile, let entry = active?.exercises.first(where: { $0.id == entryId }), let ex = byId[entry.exerciseId] else { return }
         let kg = entry.sets.first { $0.type != .warmup }?.weightKg ?? entry.sets.last?.weightKg ?? 0, warm = entry.sets.filter { $0.type == .warmup }.count
         let list = kg > 0 ? Coach.warmupSets(workingKg: kg, exercise: ex, profile: p) : []
-        let w = warm < list.count ? list[warm] : WarmupSet(weightKg: max(Coach.barFor(ex, p), snapKg(kg / 2, p.unit, step: weightStep(p.unit, ex), mode: .down)), reps: ex.measure == .seconds ? 20 : 8)
+        let w = warm < list.count ? list[warm] : WarmupSet(weightKg: Coach.fitLoad(max(Coach.barFor(ex, p), snapKg(kg / 2, p.unit, step: weightStep(p.unit, ex), mode: .down)), ex, p), reps: ex.measure == .seconds ? 20 : 8)
         change(entryId) { $0.sets.insert(SetLog(type: .warmup, weightKg: w.weightKg, reps: w.reps), at: min(warm, $0.sets.count)) }
     }
     /// Returns the removed set and its place, for undo.

@@ -127,7 +127,9 @@ public struct Prescription: Codable, Hashable, Sendable {
     public var decision: Decision
     /// One plain sentence with the real numbers.
     public var reason: String
-    public init(weightKg: Double?, reps: [Int], rir: Int, decision: Decision, reason: String) { self.weightKg = weightKg; self.reps = reps; self.rir = rir; self.decision = decision; self.reason = reason }
+    /// The weight you were on, when this place could not load it. A place that can carries on from there.
+    public var heldBackKg: Double?
+    public init(weightKg: Double?, reps: [Int], rir: Int, decision: Decision, reason: String, heldBackKg: Double? = nil) { self.weightKg = weightKg; self.reps = reps; self.rir = rir; self.decision = decision; self.reason = reason; self.heldBackKg = heldBackKg }
 }
 public struct SessionExercise: Codable, Identifiable, Hashable, Sendable {
     public var id: String
@@ -209,6 +211,9 @@ public struct Profile: Codable, Hashable, Sendable {
     public var activeRoutineId: String?
     public var barKg: Double = 45 * kgPerLb
     public var smallestPlateKg: Double = 2.5 * kgPerLb
+    /// Where you train, see Places.swift. Missing means one place, made from the three fields above and `equipment`.
+    public var places: [Place]?
+    public var placeId: String?
     public var sound: Bool = true
     public var keepAwake: Bool = true
     public var deloads: Bool = true

@@ -90,10 +90,11 @@ struct BarbellView: View {
     let barKg: Double
     let unit: WeightUnit
     var smallestPlateKg: Double = 0
+    var owned: [PlatePairs]? = nil
     var height: CGFloat = 104
 
     private struct Plate: Identifiable { let id: Int; let size: Double; let tall: CGFloat; let wide: CGFloat; let color: Color; let ink: Color }
-    private var load: (plates: [Double], leftover: Double) { platesPerSide(totalKg: weightKg, barKg: barKg, unit: unit, smallestKg: smallestPlateKg) }
+    private var load: (plates: [Double], leftover: Double) { platesPerSide(totalKg: weightKg, barKg: barKg, unit: unit, smallestKg: smallestPlateKg, owned: owned) }
 
     var body: some View {
         let u = height / 120
@@ -127,7 +128,9 @@ struct BarbellView: View {
     private func drawn(_ u: CGFloat) -> [Plate] { load.plates.enumerated().map { i, size in
         let s = spec(size); return Plate(id: i, size: size, tall: s.0, wide: s.1, color: s.2, ink: s.3)
     } }
-    private func spec(_ size: Double) -> (CGFloat, CGFloat, Color, Color) {
+    private func spec(_ stamped: Double) -> (CGFloat, CGFloat, Color, Color) {
+        // A plate listed in the other unit looks like the nearest usual one.
+        let size = plateSizes(unit).min { abs($0 - stamped) < abs($1 - stamped) } ?? stamped
         let red = Theme.plate(.red), blue = Theme.plate(.blue), yellow = Theme.plate(.yellow), green = Theme.plate(.green)
         if unit == .lb {
             switch size {

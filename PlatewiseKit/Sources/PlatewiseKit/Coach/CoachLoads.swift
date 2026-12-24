@@ -19,6 +19,7 @@ extension Coach {
     /// Nearest loadable display value at or beyond v in one direction.
     private static func seek(_ v: Double, _ ex: Exercise, _ p: Profile, up: Bool) -> Double {
         let step = loadStep(ex, p)
+        if let own = ownedLoads(ex, p), covers(v, own, ex) { return up ? own.first { $0 >= v - eps } ?? own.last ?? 0 : own.last { $0 <= v + eps } ?? 0 }
         if isKettlebell(ex) {
             let bells = K.bells(p.unit), top = bells.last ?? 0
             if v > top + eps { let n = (v - top) / step; return top + (up ? (n - 1e-3).rounded(.up) : (n + 1e-3).rounded(.down)) * step }
@@ -50,6 +51,8 @@ extension Coach {
     /// The next weight up that can be loaded. From an off-grid weight, at least half a step, so the change is real.
     static func nextUp(_ kg: Double, _ ex: Exercise, _ p: Profile) -> Double {
         let step = loadStep(ex, p)
+        // The next one there is; the same weight back when there is nothing heavier.
+        if let own = ownedLoads(ex, p), covers(show(kg, p), own, ex) { return own.first { $0 > show(kg, p) + 0.06 }.map { toKg($0, p.unit) } ?? kg }
         let gap = !isKettlebell(ex) && isLoadable(kg, ex, p) ? step : step / 2
         return toKg(seek(show(kg, p) + gap - eps, ex, p, up: true), p.unit)
     }
@@ -57,7 +60,7 @@ extension Coach {
     static func lighter(_ kg: Double, _ frac: Double, _ ex: Exercise, _ p: Profile) -> Double {
         if kg <= 0 { return 0 }
         let bar = barFor(ex, p), step = loadStep(ex, p)
-        let least = isKettlebell(ex) ? K.bells(p.unit).first ?? step : step
+        let least = ownedLoads(ex, p)?.first ?? (isKettlebell(ex) ? K.bells(p.unit).first ?? step : step)
         let floor = ex.loading == .bodyweight ? 0 : bar != 0 && kg >= bar - 0.02 ? bar : toKg(least, p.unit)
         var out = snapLoad(kg * (1 - frac), ex, p)
         if out > kg - 1e-6 { out = toKg(seek(show(kg, p) - min(least, step) / 2, ex, p, up: false), p.unit) }
