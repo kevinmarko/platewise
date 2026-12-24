@@ -204,7 +204,7 @@ struct SettingsDelete: View {
                     }
                 }
         } footer: {
-            Text("Removes your profile, routines, workouts and custom exercises from this iPhone, and from your Apple Watch the next time it connects. Copies in Apple Health stay.")
+            Text("Removes your profile, routines, workouts, body measurements and custom exercises from this iPhone, and from your Apple Watch the next time it connects. Copies in Apple Health stay.")
         }
     }
 

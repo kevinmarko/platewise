@@ -37,8 +37,9 @@ struct ProgressBodySection: View {
                 }
                 .frame(minHeight: 44)
             }
+            ProgressMeasurementsLink()
         } header: {
-            ProgressHeading(text: "Body Weight")
+            ProgressHeading(text: "Body")
         }
     }
 
