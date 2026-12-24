@@ -13,6 +13,10 @@ import XCTest
         }
     }
     let phone = Side(.phone), watch = Side(.watch)
+    /// Counts on the Watch, as WatchServices does. nil: zones are off.
+    var zones: HeartZoneRecorder?
+    /// The iPhone app is from before zones: it drops what it does not know.
+    var oldPhone = false
     /// Apple Health, as the two apps use it. The Watch records only while it follows.
     var health: [String] = [], waiting: [String] = [], recording: String?, watchMaySave = true
     var online = true, loss = 0.0, repeats = 0.0, shuffled = false, oldWatch = false
@@ -54,6 +58,7 @@ import XCTest
     func relaunch(_ d: LiveDevice) {
         let s = side(d), on = s.link.here
         s.model = AppModel(storage: Storage(root: s.url), source: d == .watch ? "watch" : nil); s.link = LiveLink(model: s.model, me: d)
+        if d == .watch && zones != nil { zones = HeartZoneRecorder(model: s.model) }
         if d == .watch { recording = nil } // the Health session is lost too: the harshest case
         hook(s); if on { open(d) }
     }
@@ -68,8 +73,22 @@ import XCTest
             if Double.random(in: 0..<1, using: &rng) < loss { continue }
             if Double.random(in: 0..<1, using: &rng) < repeats { wire.append(m) }
             if m.to == .watch && oldWatch { continue }
-            side(m.to).link.receive(try! JSONDecoder().decode(LiveMessage.self, from: m.data))
+            let data = oldPhone ? Self.without(["heartZones", "zones"], m.data) : m.data
+            side(m.to).link.receive(try! JSONDecoder().decode(LiveMessage.self, from: data))
         }
+    }
+    private static func without(_ keys: Set<String>, _ data: Data) -> Data {
+        func clean(_ x: Any) -> Any {
+            if let d = x as? [String: Any] { return d.filter { !keys.contains($0.key) }.mapValues(clean) }
+            return (x as? [Any])?.map(clean) ?? x
+        }
+        return try! JSONSerialization.data(withJSONObject: clean(try! JSONSerialization.jsonObject(with: data)))
+    }
+    /// Readings every five seconds, counted from the start of the workout. The first call turns zones on.
+    func beat(_ seconds: ClosedRange<Int>, bpm: Int = 150) {
+        if zones == nil { watch.model.updateProfile { $0.heartMax = HeartMax(own: 200) }; zones = HeartZoneRecorder(model: watch.model) }
+        guard let s = watch.model.active else { return }
+        for n in stride(from: seconds.lowerBound, through: seconds.upperBound, by: 5) { zones!.add(bpm, at: (s.startedAt + Double(n) * 1000).date) }
     }
     func cut() { run(); online = false }
     func start(_ d: LiveDevice = .phone, _ ids: [String] = ["barbell-bench-press", "dumbbell-curl"]) {
@@ -199,6 +218,87 @@ final class LiveLinkTests: XCTestCase {
         p.watch.link.sendHeart(99); p.run(); XCTAssertEqual(bpm, 0, "nobody is looking")
         p.open(.phone); p.open(.watch); p.run(); XCTAssertTrue(p.phone.link.peerHere); p.watch.link.sendHeart(120); p.run(); XCTAssertEqual(bpm, 120)
         p.watch.link.here = false; p.run(); XCTAssertFalse(p.phone.link.peerHere)
+    } }
+
+    // MARK: Heart rate zones
+    /// A workout that began `ago` seconds ago, on both devices.
+    @MainActor private func older(_ p: Pair, _ owner: LiveDevice, ago: Double) {
+        let m = p.side(owner).model
+        m.liveShow(Session(name: "Workout", startedAt: nowMs() - ago * 1000, source: owner == .watch ? "watch" : nil), rest: nil, exercises: [])
+        m.addToWorkout([m.exercise("barbell-bench-press")!]); p.run(); p.open(.watch); p.run()
+    }
+    func testZonesReachBothWhoeverOwnsOrEnds() { run {
+        for owner in [LiveDevice.phone, .watch] { for ender in [LiveDevice.phone, .watch] { for offline in [false, true] { for relaunch in [false, true] {
+            let what = "\(owner) \(ender) offline \(offline) relaunch \(relaunch)"
+            let p = Pair(); older(p, owner, ago: 300); p.log(owner); p.run(); p.beat(0...60); p.beat(200...230, bpm: 185)
+            if offline { p.cut() }
+            p.side(ender).model.finishWorkout(); if relaunch { p.relaunch(.watch); p.relaunch(.phone) }
+            p.run(); p.connect(); p.run(); p.connect(); p.run(); p.same()
+            XCTAssertEqual(p.phone.model.sessions.count, 1, what); XCTAssertEqual(p.phone.model.sessions[0].heartZones?.seconds, [0, 0, 60, 0, 30], what)
+            XCTAssertNotNil(p.phone.model.sessions[0].review); XCTAssertEqual(p.health.count, 1, what)
+            XCTAssertTrue(p.watch.link.records.allSatisfy { $0.queue.isEmpty && $0.doc == nil }, "settled, \(what)"); XCTAssertTrue(p.phone.link.records.allSatisfy { $0.doc == nil }, what)
+        } } } }
+    } }
+    /// The iPhone finished long before the Watch heard of it: what the Watch counted since does not belong to the workout.
+    func testZonesStopAtTheRealEnd() { run {
+        for owner in [LiveDevice.phone, .watch] { for watchEndsToo in [false, true] {
+            let p = Pair(); older(p, owner, ago: 100); p.log(owner); p.run(); p.cut()
+            p.phone.model.finishWorkout(); p.beat(0...200)
+            if watchEndsToo { usleep(3000); p.watch.model.finishWorkout() }
+            p.connect(); p.run(); p.connect(); p.run(); p.same()
+            let s = p.phone.model.sessions[0], z = s.heartZones
+            XCTAssertEqual(Double(z?.total ?? 0), (s.endedAt! - s.startedAt) / 1000, accuracy: 1, "\(owner) \(watchEndsToo)")
+        } }
+    } }
+    func testZonesSurviveHistoryEditsAndDeletes() { run {
+        for owner in [LiveDevice.phone, .watch] {
+            var p = Pair(); older(p, owner, ago: 100); p.log(owner); p.run(); p.beat(0...60); p.cut()
+            p.phone.model.finishWorkout(); let id = p.phone.model.sessions[0].id
+            p.phone.model.updateFinished(id) { $0.exercises[0].sets[0].reps = 99; $0.note = "mine" }
+            p.connect(); p.run(); p.connect(); p.run()
+            XCTAssertEqual(p.phone.model.sessions[0].heartZones?.total, 60, "\(owner)"); XCTAssertEqual(p.phone.model.sessions[0].exercises[0].sets[0].reps, 99); XCTAssertEqual(p.phone.model.sessions[0].note, "mine")
+            p = Pair(); older(p, owner, ago: 100); p.log(owner); p.run(); p.beat(0...60); p.cut()
+            p.phone.model.finishWorkout(); p.phone.model.deleteFinished(p.phone.model.sessions[0].id); p.connect(); p.run(); p.connect(); p.run()
+            XCTAssertEqual(p.phone.model.sessions, [], "\(owner)")
+        }
+    } }
+    func testZonesWithAnOlderIPhoneApp() { run {
+        for owner in [LiveDevice.phone, .watch] { for ender in [LiveDevice.phone, .watch] {
+            let p = Pair(); p.oldPhone = true; older(p, owner, ago: 100); p.log(owner); p.run(); p.beat(0...60)
+            p.side(ender).model.finishWorkout(); p.run(); p.connect(); p.run() // run() fails if the two never stop talking
+            XCTAssertEqual(p.phone.model.sessions.count, 1); XCTAssertNil(p.phone.model.sessions[0].heartZones); XCTAssertEqual(p.watch.model.sessions[0].heartZones?.total, 60)
+            XCTAssertTrue(p.watch.link.records.allSatisfy { $0.queue.isEmpty })
+        } }
+    } }
+    func testNoZonesNeverReplaceZones() { run {
+        for owner in [LiveDevice.phone, .watch] {
+            let p = Pair(); older(p, owner, ago: 100); p.log(owner); p.run(); p.beat(0...60); p.cut(); p.watch.model.finishWorkout()
+            // The Watch loses its count, and the iPhone, which never had one, finishes as well.
+            try! FileManager.default.removeItem(at: p.watch.url.appendingPathComponent("heart.json")); p.relaunch(.watch); p.log(.phone); p.phone.model.finishWorkout()
+            p.connect(); p.run(); p.connect(); p.run(); p.same(); XCTAssertEqual(p.phone.model.sessions[0].heartZones?.total, 60, "\(owner)")
+        }
+    } }
+    func testZonesInAStorm() { run {
+        for seed in 1...40 as ClosedRange<UInt64> {
+            var rng = Pair.Rng(s: seed); let p = Pair(seed: seed); p.loss = 0.3; p.repeats = 0.3; p.shuffled = true
+            let owner: LiveDevice = seed % 2 == 0 ? .phone : .watch
+            older(p, owner, ago: 1000); while p.watch.model.active == nil { p.connect(); p.run() }
+            p.log(owner)
+            for n in 0..<40 {
+                p.beat((n * 5)...(n * 5))
+                switch Int.random(in: 0..<6, using: &rng) {
+                case 0: p.online.toggle(); if p.online { p.connect() }
+                case 1: p.relaunch(Bool.random(using: &rng) ? .phone : .watch)
+                case 2: p.log(Bool.random(using: &rng) ? .phone : .watch)
+                default: p.run()
+                }
+            }
+            p.side(seed % 3 == 0 ? .watch : .phone).model.finishWorkout(); if seed % 5 == 0 { p.watch.model.finishWorkout() }
+            p.loss = 0; for _ in 0..<3 { p.connect(); p.run() }
+            p.same(); XCTAssertEqual(p.phone.model.sessions.count, 1); let total = p.phone.model.sessions[0].heartZones?.total ?? 0
+            // Relaunches straight after each other may cost a few readings, never add any.
+            XCTAssertLessThanOrEqual(total, 195, "seed \(seed)"); XCTAssertGreaterThan(total, 100, "seed \(seed)")
+        }
     } }
 
     // MARK: Health

@@ -47,12 +47,16 @@ extension ButtonStyle where Self == WatchSecondaryStyle { static var secondary: 
 /// Live heart rate; nothing until there is a reading.
 struct HeartRate: View {
     @Environment(WatchServices.self) private var services
+    @Environment(AppModel.self) private var model
     var body: some View {
         if let bpm = services.heartRate {
-            Label { Text("\(bpm)").monospacedDigit() } icon: { Image(systemName: "heart.fill").foregroundStyle(.red) }
+            HStack(spacing: 8) {
+                Label { Text("\(bpm)").monospacedDigit() } icon: { Image(systemName: "heart.fill").foregroundStyle(.red) }
+                HeartZoneNow(bpm: bpm)
+            }
                 .font(.caption)
                 .accessibilityElement(children: .ignore)
-                .accessibilityLabel("Heart rate \(bpm)")
+                .accessibilityLabel(heartRateSpoken(bpm, max: model.profile?.maxHeartRate))
         }
     }
 }

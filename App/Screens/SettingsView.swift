@@ -9,6 +9,7 @@ struct SettingsView: View {
             SettingsTraining()
             SettingsWorkouts()
             SettingsHealthApp()
+            SettingsHeartZones()
             SettingsAlertsAndWatch()
             SettingsHealthAnswers()
             SettingsData()
