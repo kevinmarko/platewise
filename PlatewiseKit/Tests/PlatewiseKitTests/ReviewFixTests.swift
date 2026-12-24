@@ -89,6 +89,36 @@ final class ReviewFixTests: XCTestCase {
         let again = try! m.repeatSession(done.id)
         XCTAssertEqual(again.exercises.map { $0.sets.filter { $0.type != .warmup }.count }, [1, 2], "three sets, as trained")
     } }
+    private func worked(_ s: Session) -> [Int] { s.exercises.map { $0.sets.filter { $0.type != .warmup }.count } }
+    /// Squat once, then two swaps before anything else is logged.
+    func testSwappingTwiceStillKeepsTheSetCount() { run {
+        let m = model(); m.startEmpty()
+        let entry = m.addToWorkout([exercise("barbell-back-squat")])[0]
+        m.logSet(entry, m.active!.exercises[0].sets[0].id, weightKg: 60, reps: 8)
+        let second = m.swapExercise(entry, for: exercise("leg-press"))
+        m.swapExercise(second, for: exercise("hack-squat"))
+        let new = m.active!.exercises[1]
+        XCTAssertEqual(new.substitutedFrom, "barbell-back-squat")
+        for set in new.sets { m.logSet(new.id, set.id, weightKg: 80, reps: 8) }
+        XCTAssertEqual(worked(try! m.repeatSession(m.finishWorkout()!.id)), [1, 2])
+    } }
+    func testAReplacementMovedLaterStillSharesTheSetCount() { run {
+        let m = model(); m.startEmpty()
+        let entry = m.addToWorkout([exercise("barbell-back-squat"), exercise("lying-leg-curl")])[0]
+        m.logSet(entry, m.active!.exercises[0].sets[0].id, weightKg: 60, reps: 8)
+        m.swapExercise(entry, for: exercise("leg-press"))
+        m.moveInWorkout(from: IndexSet(integer: 1), to: 3)
+        for e in m.active!.exercises { for set in e.sets where !set.done { m.logSet(e.id, set.id, weightKg: 40, reps: 8) } }
+        XCTAssertEqual(worked(try! m.repeatSession(m.finishWorkout()!.id)), [1, 3, 2])
+    } }
+    /// Flagging the last set left must not send the screen to another exercise; only a swap leaves one behind.
+    func testAPainFlagAloneDoesNotMoveOn() { run {
+        let m = model(); m.startEmpty()
+        let entry = m.addToWorkout([exercise("barbell-back-squat"), exercise("leg-press")])[0]
+        for set in m.active!.exercises[0].sets.dropLast() { m.logSet(entry, set.id, weightKg: 60, reps: 8) }
+        m.updateSet(entry, m.active!.exercises[0].sets.last!.id) { $0.pain = true }
+        XCTAssertEqual(WorkoutLogic.nextUp(m.active!)?.id, entry)
+    } }
     func testUndoLeavesAWeightChangedSince() { run {
         let m = model(); m.startEmpty()
         let entry = m.addToWorkout([exercise("leg-press")])[0]

@@ -184,7 +184,8 @@ public final class AppModel {
         let now = nowMs()
         let list = old.exercises.enumerated().compactMap { i, e -> SessionExercise? in
             // A swap part way left two entries that share one set count.
-            let split = i + 1 < old.exercises.count && old.exercises[i + 1].substitutedFrom == e.exerciseId
+            // Looked for anywhere: the replacement may have been moved later.
+            let split = old.exercises.enumerated().contains { $0.offset != i && $0.element.substitutedFrom == e.exerciseId }
             let ex = byId[e.exerciseId], reps = e.sets.filter { $0.type != .warmup && (!split || $0.done) }.map(\.reps)
             // Swapped away before a single set: only the replacement is repeated.
             if split && reps.isEmpty { return nil }
@@ -304,7 +305,6 @@ public final class AppModel {
         else if let was = byId[old.exerciseId], was.measure != ex.measure { var d = WorkoutLogic.defaultTarget(ex, p); d.sets = t.sets; d.supersetGroup = t.supersetGroup; t = d }
         let hard = byId[old.exerciseId].map { $0.isCardio != ex.isCardio } == true ? 0 : done.filter { $0.type != .warmup }.count
         var next = WorkoutLogic.build(RoutineExercise(exerciseId: ex.id, sets: t.sets, repLo: t.repLo, repHi: t.repHi, rir: t.rir, restSec: t.restSec, supersetGroup: t.supersetGroup), exercise: ex, sessions: sessions, profile: p, now: nowMs(), warmups: done.isEmpty, count: done.isEmpty ? nil : max(1, t.sets - hard))
-        next.substitutedFrom = old.exerciseId
         // A split exercise asks only for what is left, so history does not read it as cut short.
         if !done.isEmpty {
             let left = max(1, t.sets - hard)
@@ -313,6 +313,10 @@ public final class AppModel {
         }
         // A pain flag stays with the exercise that hurt, logged or not.
         let stays = old.sets.filter { $0.done || $0.pain == true }
+        // Replaced before anything was logged, the one in between never happened: the swap is from the one before it.
+        let from = stays.isEmpty ? old.substitutedFrom ?? old.exerciseId : old.exerciseId
+        // Straight back to the original, with no part of it kept, is no swap at all.
+        next.substitutedFrom = from == ex.id && !s.exercises.contains { $0.id != old.id && $0.exerciseId == from } ? nil : from
         if stays.isEmpty { s.exercises[i] = next } else { s.exercises[i].sets = stays; s.exercises.insert(next, at: i + 1) }
         active = s; writeActive(); return next.id
     }

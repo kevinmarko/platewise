@@ -9,13 +9,15 @@ public enum WorkoutLogic {
         let last = ex.sets.lastIndex { $0.done } ?? -1
         return ex.sets.enumerated().first { $0.offset > last && !$0.element.done }?.element ?? ex.sets.first { !$0.done }
     }
-    /// A set flagged for pain is not waiting to be done.
-    static func open(_ ex: SessionExercise) -> Bool { ex.sets.contains { !$0.done && $0.pain != true } }
+    static func open(_ ex: SessionExercise) -> Bool { ex.sets.contains { !$0.done } }
     static func hard(_ ex: SessionExercise) -> Int { ex.sets.filter { $0.done && $0.type != .warmup }.count }
 
     /// The exercise to do now; nil when everything is logged.
     public static func nextUp(_ s: Session) -> SessionExercise? {
         let list = s.exercises
+        // An exercise swapped away keeps its pain flag, and that flagged set is not waiting to be done.
+        let left = Set(list.compactMap(\.substitutedFrom))
+        func open(_ e: SessionExercise) -> Bool { e.sets.contains { !$0.done && ($0.pain != true || !left.contains(e.exerciseId)) } }
         var at = -1, time: Millis = 0, warm = false
         for (i, e) in list.enumerated() { for x in e.sets where x.done && (x.completedAt ?? 0) >= time { time = x.completedAt ?? 0; at = i; warm = x.type == .warmup } }
         guard at >= 0 else { return list.first(where: open) }
