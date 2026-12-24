@@ -8,8 +8,9 @@ extension Coach {
         }
     }
     public static func substitutes(for ex: Exercise, library: [Exercise], profile: Profile) -> [Substitute] {
+        if ex.isCardio { return cardioSubstitutes(for: ex, library: library, profile: profile) }
         var found: [(sub: Substitute, score: Double, length: Int)] = []
-        for o in library where o.id != ex.id && o.pattern == ex.pattern && isUsable(o, profile) {
+        for o in library where o.id != ex.id && !o.isCardio && o.pattern == ex.pattern && isUsable(o, profile) {
             let shared = o.primary.filter(ex.primary.contains)
             if shared.isEmpty { continue }
             let eased = ex.stresses.filter { !o.stresses.contains($0) }

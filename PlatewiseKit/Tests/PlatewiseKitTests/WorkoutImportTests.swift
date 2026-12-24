@@ -92,13 +92,13 @@ final class WorkoutImportTests: XCTestCase {
         "Full Body 1","8 Jun 2026, 20:13","8 Jun 2026, 21:22","","Pull Up",,"",0,"failure",,8,,,
         "Full Body 1","8 Jun 2026, 20:13","8 Jun 2026, 21:22","","Treadmill",,"",0,"normal",,,1.5,,
         """)
-        XCTAssertEqual(f.source, .hevy); XCTAssertFalse(f.unitAssumed); XCTAssertEqual(f.skippedRows, 1)
+        XCTAssertEqual(f.source, .hevy); XCTAssertFalse(f.unitAssumed); XCTAssertEqual(f.skippedRows, 0)
         let w = f.workouts[0]
         XCTAssertEqual(w.end - w.start, 69 * 60_000)
         XCTAssertEqual(w.blocks[0].sets.map(\.type), [.warmup, .drop]); XCTAssertEqual(w.blocks[0].sets[1].rir, 4)
         XCTAssertEqual(w.blocks[2].sets[0].type, .failure); XCTAssertEqual(w.blocks[2].sets[0].weightKg, 0)
         let plan = model().planImport(f)
-        XCTAssertEqual(Set(plan.names.compactMap(\.matched)), ["barbell-back-squat", "side-plank", "pull-up"])
+        XCTAssertEqual(Set(plan.names.compactMap(\.matched)), ["barbell-back-squat", "side-plank", "pull-up", "treadmill-run"])
     } }
 
     func testDateFormats() throws {

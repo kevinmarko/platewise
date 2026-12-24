@@ -31,6 +31,8 @@ public final class AppModel {
     /// The workout in progress.
     public private(set) var active: Session?
     public private(set) var rest: RestState?
+    /// Runs while a cardio set is being done. See Cardio.
+    public private(set) var stopwatch: CardioStopwatch?
     public private(set) var customExercises: [Exercise] = []
     /// Oldest first.
     public private(set) var bodyMetrics: [BodyMetric] = []
@@ -64,6 +66,7 @@ public final class AppModel {
         sessions = all.filter { $0.endedAt != nil }
         active = all.first { $0.endedAt == nil }
         if active != nil, let r = storage.load(RestState.self, from: storage.url("rest")), nowMs() - r.endsAt < 15 * 60_000 { rest = r }
+        if active != nil { stopwatch = storage.load(CardioStopwatch.self, from: storage.url("stopwatch")) }
         rebuildLibrary()
     }
 
@@ -83,8 +86,8 @@ public final class AppModel {
     }
     public func previousSet(_ ex: SessionExercise, _ set: SetLog) -> SetLog? { WorkoutLogic.previousSet(sessions, ex, set) }
     public func totals(_ s: Session) -> (sets: Int, volumeKg: Double) { WorkoutLogic.totals(s) { self.byId[$0] } }
-    public func findExercises(_ query: String, muscle: Muscle? = nil, ownedOnly: Bool = true) -> [Exercise] {
-        ExerciseSearch.find(query, in: library, muscle: muscle, owned: ownedOnly ? profile?.equipment : nil)
+    public func findExercises(_ query: String, muscle: Muscle? = nil, ownedOnly: Bool = true, cardioOnly: Bool = false) -> [Exercise] {
+        ExerciseSearch.find(query, in: library, muscle: muscle, owned: ownedOnly ? profile?.equipment : nil, cardioOnly: cardioOnly)
     }
     /// Up to eight, most recent first.
     public var recentExercises: [Exercise] {
@@ -189,7 +192,7 @@ public final class AppModel {
     }
     public func discardWorkout() {
         guard let s = active else { return }
-        active = nil; setRest(nil); storage.remove(storage.sessionURL(s.id)); onWorkoutChange?(nil, nil)
+        active = nil; setRest(nil); setStopwatch(nil); storage.remove(storage.sessionURL(s.id)); onWorkoutChange?(nil, nil)
     }
     /// Sets that would be dropped by finishing now.
     public var unloggedSets: Int { active?.exercises.flatMap(\.sets).filter { !$0.done && $0.pain != true }.count ?? 0 }
@@ -203,7 +206,7 @@ public final class AppModel {
         let text = note.trimmingCharacters(in: .whitespacesAndNewlines); s.note = text.isEmpty ? nil : text
         s.heartZones = heartZones?(s)
         s.review = Coach.reviewSession(s, previous: sessions, library: library, profile: p, now: now)
-        active = nil; setRest(nil); insert(s)
+        active = nil; setRest(nil); setStopwatch(nil); insert(s)
         onWorkoutChange?(nil, nil); onFinish?(s); onDataChange?()
         return s
     }
@@ -211,7 +214,7 @@ public final class AppModel {
     // MARK: Logging
     // Every change here also reaches the other device: LiveLink compares the workout before and after, so nothing has to be reported by hand.
     /// Completes one set and starts the rest timer. A changed weight moves on to the remaining sets of the same type. nil if already logged.
-    @discardableResult public func logSet(_ entryId: String, _ setId: String, weightKg: Double, reps: Int, rir: Int? = nil) -> LoggedSet? {
+    @discardableResult public func logSet(_ entryId: String, _ setId: String, weightKg: Double, reps: Int, rir: Int? = nil, distanceM: Double? = nil) -> LoggedSet? {
         guard var s = active, let e = s.exercises.firstIndex(where: { $0.id == entryId }), let i = s.exercises[e].sets.firstIndex(where: { $0.id == setId }), !s.exercises[e].sets[i].done else { return nil }
         let was = s.exercises[e].sets[i]; var carried: [String: Double] = [:]
         if was.type != .warmup && weightKg != was.weightKg {
@@ -221,7 +224,7 @@ public final class AppModel {
         }
         // Always later than the set before, even if the clock was set back, because the order decides what comes next.
         let latest = s.exercises.flatMap(\.sets).compactMap(\.completedAt).max() ?? 0
-        s.exercises[e].sets[i].weightKg = weightKg; s.exercises[e].sets[i].reps = reps; s.exercises[e].sets[i].rir = rir
+        s.exercises[e].sets[i].weightKg = weightKg; s.exercises[e].sets[i].reps = reps; s.exercises[e].sets[i].rir = rir; s.exercises[e].sets[i].distanceM = Cardio.clean(distanceM)
         s.exercises[e].sets[i].done = true; s.exercises[e].sets[i].completedAt = max(nowMs(), latest + 1)
         let secs = WorkoutLogic.restAfter(s, s.exercises[e], s.exercises[e].sets[i])
         active = s; setRest(secs > 0 ? RestState(endsAt: nowMs() + Double(secs) * 1000, total: secs) : nil); writeActive()
@@ -255,7 +258,7 @@ public final class AppModel {
     }
     /// The next suggested warm-up, else half the working weight.
     public func addWarmup(_ entryId: String) {
-        guard let p = profile, let entry = active?.exercises.first(where: { $0.id == entryId }), let ex = byId[entry.exerciseId] else { return }
+        guard let p = profile, let entry = active?.exercises.first(where: { $0.id == entryId }), let ex = byId[entry.exerciseId], !ex.isCardio else { return }
         let kg = entry.sets.first { $0.type != .warmup }?.weightKg ?? entry.sets.last?.weightKg ?? 0, warm = entry.sets.filter { $0.type == .warmup }.count
         let list = kg > 0 ? Coach.warmupSets(workingKg: kg, exercise: ex, profile: p) : []
         let w = warm < list.count ? list[warm] : WarmupSet(weightKg: max(Coach.barFor(ex, p), snapKg(kg / 2, p.unit, step: weightStep(p.unit, ex), mode: .down)), reps: ex.measure == .seconds ? 20 : 8)
@@ -282,9 +285,10 @@ public final class AppModel {
         guard var s = active, let p = profile, let i = s.exercises.firstIndex(where: { $0.id == entryId }), s.exercises[i].exerciseId != ex.id else { return entryId }
         let old = s.exercises[i], done = old.sets.filter(\.done)
         var t = old.target ?? WorkoutLogic.defaultTarget(ex, p)
-        // A rep range and a hold range are not interchangeable.
-        if let was = byId[old.exerciseId], was.measure != ex.measure { var d = WorkoutLogic.defaultTarget(ex, p); d.sets = t.sets; d.supersetGroup = t.supersetGroup; t = d }
-        let hard = done.filter { $0.type != .warmup }.count
+        // A rep range, a hold range and minutes of cardio are not interchangeable. Three sets of lifting are not three runs either.
+        if let was = byId[old.exerciseId], was.isCardio != ex.isCardio { let g = t.supersetGroup; t = WorkoutLogic.defaultTarget(ex, p); t.supersetGroup = g }
+        else if let was = byId[old.exerciseId], was.measure != ex.measure { var d = WorkoutLogic.defaultTarget(ex, p); d.sets = t.sets; d.supersetGroup = t.supersetGroup; t = d }
+        let hard = byId[old.exerciseId].map { $0.isCardio != ex.isCardio } == true ? 0 : done.filter { $0.type != .warmup }.count
         var next = WorkoutLogic.build(RoutineExercise(exerciseId: ex.id, sets: t.sets, repLo: t.repLo, repHi: t.repHi, rir: t.rir, restSec: t.restSec, supersetGroup: t.supersetGroup), exercise: ex, sessions: sessions, profile: p, now: nowMs(), warmups: done.isEmpty, count: done.isEmpty ? nil : max(1, t.sets - hard))
         next.substitutedFrom = old.exerciseId
         if done.isEmpty { s.exercises[i] = next } else { s.exercises[i].sets = old.sets.filter { $0.done || $0.pain == true }; s.exercises.insert(next, at: i + 1) }
@@ -356,17 +360,17 @@ public final class AppModel {
     /// One row per set, newest workout first.
     public func exportCSV() -> Data {
         let u = unit; let f = ISO8601DateFormatter(); f.timeZone = .current
-        var rows = ["Date,Workout,Exercise,Set,Type,Weight (\(u.rawValue)),Reps,Seconds,Reps in reserve,Pain,Note"]
+        var rows = ["Date,Workout,Exercise,Set,Type,Weight (\(u.rawValue)),Reps,Seconds,Reps in reserve,Pain,Note,Distance (\(Cardio.distanceUnit(nil, u).rawValue))"]
         for s in sessions { for e in s.exercises { let timed = byId[e.exerciseId]?.measure == .seconds
             for (i, x) in e.sets.enumerated() where x.done {
-                let cells: [String] = [f.string(from: s.startedAt.date), CSV.field(s.name), CSV.field(name(e.exerciseId)), String(i + 1), x.type.rawValue, numText(fromKg(x.weightKg, u)), timed ? "" : String(x.reps), timed ? String(x.reps) : "", x.rir.map { String($0) } ?? "", x.pain == true ? "yes" : "", CSV.field(e.note ?? "")]
+                let cells: [String] = [f.string(from: s.startedAt.date), CSV.field(s.name), CSV.field(name(e.exerciseId)), String(i + 1), x.type.rawValue, numText(fromKg(x.weightKg, u)), timed ? "" : String(x.reps), timed ? String(x.reps) : "", x.rir.map { String($0) } ?? "", x.pain == true ? "yes" : "", CSV.field(e.note ?? ""), x.distanceM.map { numText(Cardio.fromMeters($0, Cardio.distanceUnit(nil, u))) } ?? ""]
                 rows.append(cells.joined(separator: ","))
             } } }
         return Data(("\u{FEFF}" + rows.joined(separator: "\r\n") + "\r\n").utf8)
     }
     public func deleteEverything() {
         storage.remove(storage.root); _ = Storage(root: storage.root)
-        profile = nil; routines = []; sessions = []; active = nil; rest = nil; customExercises = []; bodyMetrics = []
+        profile = nil; routines = []; sessions = []; active = nil; rest = nil; stopwatch = nil; customExercises = []; bodyMetrics = []
         rebuildLibrary(); onWipe?(); onWorkoutChange?(nil, nil); onDataChange?()
     }
     /// The iPhone was cleared at `at`. Workouts started here after that are not part of what was deleted, so they stay.
@@ -421,7 +425,7 @@ public final class AppModel {
         if s.review == nil, let p = profile { s.review = Coach.reviewSession(s, previous: sessions.filter { $0.startedAt < s.startedAt && $0.id != s.id }, library: library, profile: p, now: s.endedAt ?? nowMs()) }
         guard s != old else { return }
         sessions.removeAll { $0.id == s.id }; insert(s)
-        if active?.id == s.id { active = nil; setRest(nil); onWorkoutChange?(nil, nil) }
+        if active?.id == s.id { active = nil; setRest(nil); setStopwatch(nil); onWorkoutChange?(nil, nil) }
         if old == nil { onFinish?(s) }
         onDataChange?()
     }
@@ -449,7 +453,13 @@ public final class AppModel {
     }
     private func insert(_ s: Session) { sessions.insert(s, at: sessions.firstIndex { $0.startedAt <= s.startedAt } ?? sessions.count); write(s, to: storage.sessionURL(s.id)) }
     private func setRest(_ r: RestState?) { rest = r; if let r { write(r, "rest") } else { storage.remove(storage.url("rest")) } }
-    private func writeActive() { if let s = active { write(s, to: storage.sessionURL(s.id)) }; onWorkoutChange?(active, rest) }
+    func setStopwatch(_ w: CardioStopwatch?) { stopwatch = w; if let w { write(w, "stopwatch") } else { storage.remove(storage.url("stopwatch")) } }
+    /// Its set was logged, removed or belongs to an earlier workout.
+    private func dropOldStopwatch() {
+        guard let w = stopwatch, active?.exercises.contains(where: { $0.sets.contains { $0.id == w.setId && !$0.done } }) != true else { return }
+        setStopwatch(nil)
+    }
+    private func writeActive() { dropOldStopwatch(); if let s = active { write(s, to: storage.sessionURL(s.id)) }; onWorkoutChange?(active, rest) }
     private func writeRoutines() { write(routines, "routines"); onDataChange?() }
     private func rebuildLibrary() {
         library = (Library.builtIn + customExercises).sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }

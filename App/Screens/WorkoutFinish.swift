@@ -124,7 +124,10 @@ struct WorkoutSummaryView: View {
         let seconds: Double = ((session.endedAt ?? session.startedAt) - session.startedAt) / 1000
         stat("Duration", clockText(seconds))
         stat("Sets", "\(totals.sets)")
-        stat("Total weight", "\(Int(fromKg(totals.volumeKg, model.unit).rounded()).formatted()) \(model.unit.rawValue)")
+        let cardio = model.cardioTotals(session)
+        if let cardio { stat("Cardio", Cardio.totalsText(cardio, model.unit)) }
+        // A run moves no weight, and "0 lb" would read like a failure.
+        if cardio == nil || totals.volumeKg > 0 { stat("Total weight", "\(Int(fromKg(totals.volumeKg, model.unit).rounded()).formatted()) \(model.unit.rawValue)") }
     }
     private func stat(_ name: String, _ value: String) -> some View {
         VStack(alignment: .leading, spacing: 2) {

@@ -62,8 +62,9 @@ struct HeartRate: View {
     }
 }
 
-/// "135 lb × 8"
+/// "135 lb × 8" or "30:00, 3.1 mi"
 func setText(_ set: SetLog, _ ex: Exercise?, _ unit: WeightUnit) -> String {
+    if ex?.isCardio == true { return Cardio.setText(seconds: set.reps, meters: set.distanceM, ex, unit) }
     let timed = ex?.measure == .seconds
     guard set.weightKg > 0 else { return plural(set.reps, timed ? "second" : "rep") }
     return "\(ex?.loading == .bodyweight ? "+" : "")\(weightText(set.weightKg, unit)) × \(set.reps)\(timed ? " s" : "")"

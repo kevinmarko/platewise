@@ -14,6 +14,9 @@ public struct ExerciseNumbers: Hashable, Sendable {
     public var weightKg: Double
     /// Weight times reps. Per-hand weights count twice; holds add no weight.
     public var volumeKg: Double
+    /// Cardio: metres, and the seconds of the sets that have a distance.
+    public var meters: Double = 0
+    public var secondsWithDistance: Int = 0
 }
 
 /// One exercise of a workout next to the previous time it was done.
@@ -38,8 +41,11 @@ public struct ExerciseComparison: Identifiable, Hashable, Sendable {
     public var before: ExerciseNumbers?
     /// When that earlier workout started.
     public var beforeDate: Millis?
+    /// The exercise itself when it is cardio. Its rows are time, distance and pace.
+    var cardio: Exercise?
 
     public func rows(_ unit: WeightUnit) -> [Row] {
+        if let cardio { return cardioRows(cardio, unit) }
         let timed = measure == .seconds
         func count(_ label: String, _ path: KeyPath<ExerciseNumbers, Int>, _ noun: String?) -> Row {
             func say(_ n: Int) -> String { noun.map { plural(n, $0) } ?? "\(n)" }
@@ -74,6 +80,29 @@ public struct ExerciseComparison: Identifiable, Hashable, Sendable {
         }
         return out
     }
+    private func cardioRows(_ ex: Exercise, _ unit: WeightUnit) -> [Row] {
+        func change(_ d: Double, _ say: (Double) -> String) -> String { abs(d) < 0.001 ? "same" : "\(d > 0 ? "up" : "down") \(say(abs(d)))" }
+        var out: [Row] = []
+        if now.sets > 1 || (before?.sets ?? 1) > 1 {
+            out.append(Row(label: "Sets", value: "\(now.sets)", change: before.map { change(Double(now.sets - $0.sets)) { numText($0) } }))
+        }
+        if now.reps > 0 { out.append(Row(label: "Time", value: clockText(Double(now.reps)), change: before.map { change(Double(now.reps - $0.reps)) { clockText($0) } })) }
+        if now.meters > 0 {
+            let u = Cardio.distanceUnit(ex, unit), value = Cardio.fromMeters(now.meters, u)
+            // Against a time with no distance there is nothing to compare.
+            let old = before.flatMap { $0.meters > 0 ? Cardio.fromMeters($0.meters, u) : nil }
+            out.append(Row(label: "Distance", value: "\(numText(value)) \(u.rawValue)", change: old.map { change(value - $0) { "\(numText($0)) \(u.rawValue)" } }))
+        }
+        if let pace = Cardio.paceText(seconds: now.secondsWithDistance, meters: now.meters, ex, unit) {
+            var change: String?
+            if let before, let old = Cardio.paceText(seconds: before.secondsWithDistance, meters: before.meters, ex, unit) {
+                let faster = now.meters / Double(now.secondsWithDistance) > before.meters / Double(before.secondsWithDistance)
+                change = old == pace ? "same" : faster ? "faster" : "slower"
+            }
+            out.append(Row(label: [.bike].contains(Cardio.kind(ex)) ? "Average speed" : "Average pace", value: pace, change: change))
+        }
+        return out
+    }
 }
 
 public enum SessionComparison {
@@ -92,8 +121,10 @@ public enum SessionComparison {
         let weights = sets.map(\.weightKg)
         let assisted = ex.map(Coach.isAssisted) ?? false
         let volume = ex?.measure == .seconds ? 0 : sets.reduce(0) { $0 + $1.weightKg * Double($1.reps) } * (ex?.loading == .perHand ? 2 : 1)
+        let far = sets.filter { ($0.distanceM ?? 0) > 0 }
         return ExerciseNumbers(sets: sets.count, reps: sets.reduce(0) { $0 + $1.reps }, longest: sets.map(\.reps).max() ?? 0,
-                               weightKg: (assisted ? weights.min() : weights.max()) ?? 0, volumeKg: volume)
+                               weightKg: (assisted ? weights.min() : weights.max()) ?? 0, volumeKg: volume,
+                               meters: far.reduce(0) { $0 + ($1.distanceM ?? 0) }, secondsWithDistance: far.reduce(0) { $0 + ($1.reps) })
     }
 
     /// Each exercise of `session` against the latest finished workout that started before it and has working sets of that exercise.
@@ -104,7 +135,8 @@ public enum SessionComparison {
             let ex = exercise(entry.exerciseId)
             var out = ExerciseComparison(id: entry.exerciseId, name: ex?.name ?? "Removed exercise", loading: ex?.loading,
                                          measure: ex?.measure ?? .reps, assisted: ex.map(Coach.isAssisted) ?? false,
-                                         band: ex.map(Coach.isBand) ?? false, now: numbers(entry.sets, ex))
+                                         band: ex.map(Coach.isBand) ?? false, now: numbers(entry.sets, ex),
+                                         cardio: ex?.isCardio == true ? ex : nil)
             for old in earlier {
                 guard let sets = working(old).first(where: { $0.exerciseId == entry.exerciseId })?.sets else { continue }
                 out.before = numbers(sets, ex)
@@ -132,6 +164,8 @@ public struct WorkoutShareCard: Hashable, Sendable {
     public var sets: Int
     /// nil when no weight was moved.
     public var totalWeight: String?
+    /// "30:00, 3.1 mi"; nil without cardio.
+    public var cardio: String?
     public var recordCount: Int
     public var records: [String]
     public var moreRecords: Int
@@ -148,6 +182,7 @@ public struct WorkoutShareCard: Hashable, Sendable {
         sets = totals.sets
         let volume = Int(fromKg(totals.volumeKg, unit).rounded())
         totalWeight = volume > 0 ? "\(volume.formatted()) \(unit.rawValue)" : nil
+        cardio = Cardio.totals(session) { byId[$0] }.map { Cardio.totalsText($0, unit) }
 
         // Only history up to this workout can decide what was a record on the day.
         let history = sessions.filter { $0.id != session.id && $0.startedAt < session.startedAt } + [session]
@@ -159,6 +194,8 @@ public struct WorkoutShareCard: Hashable, Sendable {
             switch r.kind {
             case .e1rm: what = "estimated 1-rep max \(weightText(r.value, unit))"
             case .weight: what = "heaviest set, \(Self.setText(r.weightKg, r.reps, ex, unit))"
+            case .reps where ex?.isCardio == true: what = "longest, \(clockText(r.value))"
+            case .distance: what = "farthest, \(Cardio.distanceText(r.value, Cardio.distanceUnit(ex, unit)))"
             case .reps: what = "\(ex?.measure == .seconds ? "longest set" : "most reps"), \(Self.setText(r.weightKg, r.reps, ex, unit))"
             }
             return "\(ex?.name ?? "Removed exercise"): \(what)"
@@ -168,6 +205,10 @@ public struct WorkoutShareCard: Hashable, Sendable {
         let done = SessionComparison.working(session)
         exercises = done.prefix(Self.exerciseLimit).map { entry in
             let ex = byId[entry.exerciseId]
+            if let ex, ex.isCardio {
+                let top = entry.sets.max { ($0.distanceM ?? 0, $0.reps) < ($1.distanceM ?? 0, $1.reps) }
+                return TopSet(name: ex.name, text: top.map { Cardio.setText(seconds: $0.reps, meters: $0.distanceM, ex, unit, pace: true) } ?? "")
+            }
             // Heaviest, then most reps. On an assisted machine less help is the harder set.
             let sign: Double = ex.map(Coach.isAssisted) == true ? -1 : 1
             let top = entry.sets.max { ($0.weightKg * sign, $0.reps) < ($1.weightKg * sign, $1.reps) }
@@ -189,6 +230,7 @@ public struct WorkoutShareCard: Hashable, Sendable {
     public func spoken(day: String) -> String {
         var parts = [name, day, duration, plural(sets, "set")]
         if let totalWeight { parts.append("total weight \(totalWeight)") }
+        if let cardio { parts.append("cardio \(cardio)") }
         if recordCount > 0 {
             parts.append("\(plural(recordCount, "record")) set")
             parts += records

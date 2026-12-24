@@ -44,19 +44,32 @@ final class HealthSaver {
 
     /// Saves what is waiting and is this iPhone's to save (rule 10 in LiveLink). A workout is marked as saved before the attempt and unmarked if that fails,
     /// so a crash in between can lose a Health entry but never write two.
-    func saveWaiting(_ find: (String) -> Session?, keeper: (Session) -> HealthKeeper) async {
+    func saveWaiting(_ find: (String) -> Session?, keeper: (Session) -> HealthKeeper, exercise: (String) -> Exercise?) async {
         for id in waiting {
             if let s = find(id), keeper(s) == .watch { continue }
             waiting.removeAll { $0 == id }
             guard !saved.contains(id), let s = find(id), let ended = s.endedAt, keeper(s) == .phone else { continue }
             saved.append(id)
-            do { try await save(s, ended: ended) } catch { saved.removeAll { $0 == id }; waiting.append(id) }
+            do { try await save(s, ended: ended, cardio: Cardio.mostly(s, exercise: exercise)) } catch { saved.removeAll { $0 == id }; waiting.append(id) }
         }
     }
-    private func save(_ s: Session, ended: Millis) async throws {
+    /// The same mapping as in the Watch app's LiveWorkout.
+    private func activity(_ kind: CardioKind) -> HKWorkoutActivityType {
+        switch kind {
+        case .run: .running
+        case .walk: .walking
+        case .bike: .cycling
+        case .row: .rowing
+        case .elliptical: .elliptical
+        case .stairs: .stairClimbing
+        case .jumpRope: .jumpRope
+        case .ski, .other: .mixedCardio
+        }
+    }
+    private func save(_ s: Session, ended: Millis, cardio: (kind: CardioKind, outdoor: Bool)?) async throws {
         let configuration = HKWorkoutConfiguration()
-        configuration.activityType = .traditionalStrengthTraining
-        configuration.locationType = .indoor
+        configuration.activityType = cardio.map { activity($0.kind) } ?? .traditionalStrengthTraining
+        configuration.locationType = cardio?.outdoor == true ? .outdoor : .indoor
         let builder = HKWorkoutBuilder(healthStore: store, configuration: configuration, device: .local())
         let start = s.startedAt.date
         try await builder.beginCollection(at: start)

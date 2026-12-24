@@ -7,6 +7,8 @@ struct WorkoutDraft {
     var reps: Int?
     /// nil = untouched, .some(nil) = cleared.
     var rir: Int??
+    /// Cardio. nil = untouched, 0 = cleared.
+    var distanceM: Double?
 }
 
 /// UI state that should outlast minimising the workout. Never saved.
@@ -36,11 +38,14 @@ struct WorkoutCurrent {
     var weightKg: Double
     var reps: Int
     var rir: Int?
+    var distanceM: Double?
+    var isCardio: Bool { exercise?.isCardio == true }
     var timed: Bool { exercise?.measure == .seconds }
 }
 
-/// "115 lb × 6", "8 reps" or "30 s".
-func workoutSetText(_ kg: Double, _ reps: Int, _ exercise: Exercise?, _ unit: WeightUnit) -> String {
+/// "115 lb × 6", "8 reps", "30 s" or "30:00, 3.1 mi".
+func workoutSetText(_ kg: Double, _ reps: Int, _ exercise: Exercise?, _ unit: WeightUnit, distance: Double? = nil) -> String {
+    if exercise?.isCardio == true { return Cardio.setText(seconds: reps, meters: distance, exercise, unit) }
     let timed = exercise?.measure == .seconds
     let amount = timed ? "\(reps) s" : "\(reps)"
     if exercise?.loading == .bodyweight && kg == 0 { return timed ? amount : "\(amount) reps" }
@@ -110,7 +115,12 @@ struct WorkoutLogger: View {
         var rir: Int? = set?.rir
         if let typed = draft.rir { rir = typed }
         return WorkoutCurrent(entry: entry, set: set, exercise: model.exercise(entry.exerciseId),
-                              weightKg: draft.weightKg ?? shown?.weightKg ?? 0, reps: draft.reps ?? set?.reps ?? 0, rir: rir)
+                              weightKg: draft.weightKg ?? shown?.weightKg ?? 0, reps: set.map { amount($0) } ?? 0, rir: rir,
+                              distanceM: draft.distanceM ?? set?.distanceM)
+    }
+    /// Reps or seconds: typed, from the stopwatch, or as planned.
+    private func amount(_ s: SetLog) -> Int {
+        memory.drafts[s.id]?.reps ?? (s.done ? nil : model.stopwatch(for: s.id)?.seconds()) ?? s.reps
     }
 
     var body: some View {
@@ -234,7 +244,7 @@ struct WorkoutLogger: View {
             }
         }
         if let reason = c.entry.prescription?.reason, !reason.isEmpty {
-            Text("\(Text("Why this weight.").bold()) \(HistoryText.inUnit(reason, model.unit))").font(.subheadline)
+            Text("\(Text(c.isCardio ? "Why this time." : "Why this weight.").bold()) \(HistoryText.inUnit(reason, model.unit))").font(.subheadline)
         }
         if let note = c.entry.note, !note.isEmpty {
             Text("\(Text("Note.").bold()) \(note)").font(.subheadline)
@@ -247,7 +257,7 @@ struct WorkoutLogger: View {
         let on: Bool = s.id == c.set?.id
         let draft: WorkoutDraft? = memory.drafts[s.id]
         return WorkoutSetRow(entry: c.entry, set: s, exercise: c.exercise, unit: model.unit,
-                             kg: draft?.weightKg ?? s.weightKg, reps: draft?.reps ?? s.reps,
+                             kg: draft?.weightKg ?? s.weightKg, reps: amount(s), distance: draft?.distanceM ?? s.distanceM,
                              previous: model.previousSet(c.entry, s), selected: on) {
             keyboardRound += 1
             memory.select(c.entry.id, set: s.id)
@@ -257,17 +267,19 @@ struct WorkoutLogger: View {
         .swipeActions(edge: .trailing) {
             Button(role: .destructive) { removeSet(c.entry, s) } label: { Label("Delete", systemImage: "trash") }
         }
-        .contextMenu { setMenu(c.entry, s) }
+        .contextMenu { setMenu(c.entry, s, cardio: c.isCardio) }
     }
 
-    @ViewBuilder private func setMenu(_ entry: SessionExercise, _ s: SetLog) -> some View {
-        Picker("Type of set", selection: Binding<SetType>(get: { s.type }, set: { type in model.updateSet(entry.id, s.id) { $0.type = type } })) {
-            Text("Warm-up").tag(SetType.warmup)
-            Text("Working").tag(SetType.working)
-            Text("Drop").tag(SetType.drop)
-            Text("Failure").tag(SetType.failure)
+    @ViewBuilder private func setMenu(_ entry: SessionExercise, _ s: SetLog, cardio: Bool) -> some View {
+        if !cardio {
+            Picker("Type of set", selection: Binding<SetType>(get: { s.type }, set: { type in model.updateSet(entry.id, s.id) { $0.type = type } })) {
+                Text("Warm-up").tag(SetType.warmup)
+                Text("Working").tag(SetType.working)
+                Text("Drop").tag(SetType.drop)
+                Text("Failure").tag(SetType.failure)
+            }
+            .pickerStyle(.menu)
         }
-        .pickerStyle(.menu)
         Button {
             model.updateSet(entry.id, s.id) { $0.pain = $0.pain == true ? nil : true }
         } label: {
@@ -290,7 +302,9 @@ struct WorkoutLogger: View {
         return Menu {
             Button { memory.select(id); sheet = .swap } label: { Label("Swap Exercise", systemImage: "arrow.left.arrow.right") }
             Button { model.addSet(id); memory.select(id) } label: { Label("Add Set", systemImage: "plus") }
-            Button { model.addWarmup(id); memory.select(id) } label: { Label("Add Warm-up Set", systemImage: "plus") }
+            if !c.isCardio {
+                Button { model.addWarmup(id); memory.select(id) } label: { Label("Add Warm-up Set", systemImage: "plus") }
+            }
             Button { memory.select(id); sheet = .note } label: { Label(c.entry.note == nil ? "Add note" : "Edit note", systemImage: "note.text") }
             if c.exercise != nil {
                 Button { memory.select(id); sheet = .cues } label: { Label("How to Do It", systemImage: "info.circle") }
@@ -345,13 +359,22 @@ struct WorkoutLogger: View {
         .overlay(alignment: .top) { Divider() }
     }
 
-    private func inputs(_ c: WorkoutCurrent) -> some View {
+    @ViewBuilder private func inputs(_ c: WorkoutCurrent) -> some View {
         let setId: String = c.set?.id ?? ""
-        return WorkoutInputs(current: c, unit: model.unit,
-                             weight: { kg in edit(setId) { $0.weightKg = kg } },
-                             reps: { n in edit(setId) { $0.reps = n } },
-                             rir: { v in edit(setId) { $0.rir = .some(v) } })
-            .id("\(setId) \(keyboardRound)")
+        Group {
+            if let ex = c.exercise, ex.isCardio, let set = c.set {
+                CardioInputs(exercise: ex, set: set, seconds: c.reps, meters: c.distanceM, unit: model.unit,
+                             onSeconds: { n in edit(setId) { $0.reps = n } },
+                             onMeters: { m in edit(setId) { $0.distanceM = m ?? 0 } },
+                             onStart: { edit(setId) { $0.reps = nil } })
+            } else {
+                WorkoutInputs(current: c, unit: model.unit,
+                              weight: { kg in edit(setId) { $0.weightKg = kg } },
+                              reps: { n in edit(setId) { $0.reps = n } },
+                              rir: { v in edit(setId) { $0.rir = .some(v) } })
+            }
+        }
+        .id("\(setId) \(keyboardRound)")
     }
 
     private func edit(_ setId: String, _ change: (inout WorkoutDraft) -> Void) {
@@ -370,7 +393,7 @@ struct WorkoutLogger: View {
             } else {
                 Button { log(c, set) } label: { Label("Log Set", systemImage: "checkmark") }
                     .buttonStyle(.primary)
-                    .disabled(c.reps <= 0)
+                    .disabled(c.reps <= 0 && !(c.isCardio && (c.distanceM ?? 0 > 0 || model.stopwatch(for: set.id)?.isRunning == true)))
             }
         } else {
             if let next = WorkoutLogic.nextUp(session) {
@@ -393,7 +416,8 @@ struct WorkoutLogger: View {
 
     private func save(_ c: WorkoutCurrent, _ set: SetLog) {
         let kg: Double = c.weightKg, reps: Int = c.reps, rir: Int? = c.rir
-        model.updateSet(c.entry.id, set.id) { $0.weightKg = kg; $0.reps = reps; $0.rir = rir }
+        let distance: Double? = c.distanceM.flatMap { $0 > 0 ? $0 : nil }
+        model.updateSet(c.entry.id, set.id) { $0.weightKg = kg; $0.reps = reps; $0.rir = rir; $0.distanceM = distance }
         memory.drafts[set.id] = nil
         memory.select(c.entry.id)
         keyboardRound += 1
@@ -405,13 +429,17 @@ struct WorkoutLogger: View {
         guard Date().timeIntervalSince(lastTap) > 0.5 else { return }
         lastTap = Date()
         let entryId: String = c.entry.id
-        let typed = WorkoutDraft(weightKg: c.weightKg, reps: c.reps, rir: .some(c.rir))
-        guard let done = model.logSet(entryId, set.id, weightKg: c.weightKg, reps: c.reps, rir: set.type == .warmup ? nil : c.rir) else { return }
+        // A running stopwatch stops here. The screen has not counted along, so read it now.
+        let timer: CardioStopwatch? = c.isCardio ? model.stopwatch(for: set.id) : nil
+        let reps: Int = timer?.isRunning == true ? max(1, timer?.seconds() ?? 1) : c.reps
+        let typed = WorkoutDraft(weightKg: c.weightKg, reps: reps, rir: .some(c.rir), distanceM: c.distanceM)
+        guard let done = model.logSet(entryId, set.id, weightKg: c.isCardio ? 0 : c.weightKg, reps: reps,
+                                      rir: set.type == .warmup || c.isCardio ? nil : c.rir, distanceM: c.distanceM) else { return }
         memory.drafts[set.id] = nil
         memory.select(nil)
         keyboardRound += 1
         logged += 1
-        toast = WorkoutToast(text: "Logged \(workoutSetText(c.weightKg, c.reps, c.exercise, model.unit))") {
+        toast = WorkoutToast(text: "Logged \(workoutSetText(c.weightKg, reps, c.exercise, model.unit, distance: c.distanceM))") {
             guard model.undo(done) else { return } // already undone on the Watch
             memory.select(done.exerciseEntryId, set: done.setId)
             // What was typed stays on screen, so logging again carries the weight forward again.

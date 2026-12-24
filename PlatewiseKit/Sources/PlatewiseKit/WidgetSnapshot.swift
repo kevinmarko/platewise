@@ -78,7 +78,7 @@ public extension AppModel {
         var next: WidgetSnapshot.Next?
         if let r = todayRoutine, let d = RoutineLogic.nextDay(r, sessions: sessions), !d.exercises.isEmpty {
             next = .init(routineId: r.id, dayId: d.id, title: r.title(of: d), routineName: r.name,
-                         exercises: d.exercises.map { name($0.exerciseId) }, minutes: Coach.estimateMinutes(d.exercises))
+                         exercises: d.exercises.map { name($0.exerciseId) }, minutes: estimateMinutes(d.exercises))
         }
         return WidgetSnapshot(ready: true, next: next, held: todayRoutineHeld,
                               active: active.map { .init(name: $0.name, startedAt: $0.startedAt) },

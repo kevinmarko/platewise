@@ -164,7 +164,7 @@ final class PhoneServices {
     }
     private func saveToHealth() async {
         guard health == .on else { return }
-        await healthSaver.saveWaiting({ model.session($0) }, keeper: keeper)
+        await healthSaver.saveWaiting({ model.session($0) }, keeper: keeper, exercise: { model.exercise($0) })
     }
     private func keeper(_ s: Session) -> HealthKeeper {
         guard let k = live.keeper(s.id) else { return s.source == nil ? .phone : .watch }

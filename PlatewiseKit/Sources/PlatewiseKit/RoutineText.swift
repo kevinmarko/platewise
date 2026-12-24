@@ -93,10 +93,14 @@ public enum RoutineText {
         if let n = row.sets { out.sets = n }
         if let lo = row.repLo, let hi = row.repHi {
             // A timed set cannot become reps: keep the usual reps and say what was written.
-            if row.seconds && ex.measure == .reps { notes.append("\(lo == hi ? "\(lo)" : "\(lo) to \(hi)") s each set") }
-            else { out.repLo = lo; out.repHi = hi }
+            if ex.isCardio {
+                // "Treadmill 20" means minutes. Nobody writes cardio in reps.
+                let k = row.seconds ? 1 : 60
+                out.repLo = min(Cardio.maxSeconds, lo * k); out.repHi = min(Cardio.maxSeconds, hi * k)
+            } else if row.seconds && ex.measure == .reps { notes.append("\(lo == hi ? "\(lo)" : "\(lo) to \(hi)") s each set") }
+            else { out.repLo = min(3600, lo); out.repHi = min(3600, hi) }
         }
-        if let r = row.rir { out.rir = r }
+        if let r = row.rir, !ex.isCardio { out.rir = r }
         if let r = row.restSec { out.restSec = r }
         if let n = row.note { notes.insert(n, at: 0) }
         out.note = notes.isEmpty ? nil : notes.joined(separator: ". ")
@@ -155,11 +159,17 @@ public enum RoutineText {
                 group = e.supersetGroup
                 let reps = e.repLo == e.repHi ? "\(e.repLo)" : "\(e.repLo)-\(e.repHi)"
                 var line = "\(label). \(oneLine(ex?.name ?? "Removed exercise")): \(e.sets) x \(reps)\(ex?.measure == .seconds ? " s" : ""), RIR \(e.rir), rest \(e.restSec) s"
+                if let ex, ex.isCardio { line = "\(label). \(oneLine(ex.name)): \(e.sets) x \(cardioAmount(e)), rest \(e.restSec) s" }
                 if let n = e.note, !n.isEmpty { line += ", note: \(oneLine(n))" }
                 out.append(line)
             }
         }
         return out.joined(separator: "\n") + "\n"
+    }
+    /// "20 min", "20-30 min" or "90 s". No reps in reserve: that is about lifting.
+    private static func cardioAmount(_ e: RoutineExercise) -> String {
+        let minutes = e.repLo % 60 == 0 && e.repHi % 60 == 0, k = minutes ? 60 : 1
+        return (e.repLo == e.repHi ? "\(e.repLo / k)" : "\(e.repLo / k)-\(e.repHi / k)") + (minutes ? " min" : " s")
     }
     private static func oneLine(_ s: String) -> String { s.split { $0.isNewline }.joined(separator: " ") }
 }
@@ -180,6 +190,8 @@ private struct Rx {
 
 private enum P {
     static let shared = Rx(#"^\s*([0-9]{1,3}|[A-Z][0-9]{1,2})\. (.+): ([0-9]{1,3}) x ([0-9]{1,4})(?:-([0-9]{1,4}))?( s)?, RIR ([0-9]{1,2}), rest ([0-9]{1,4}) s(?:, note: (.*))?$"#)
+    /// The same line for cardio.
+    static let sharedCardio = Rx(#"^\s*([0-9]{1,3}|[A-Z][0-9]{1,2})\. (.+): ([0-9]{1,3}) x ([0-9]{1,5})(?:-([0-9]{1,5}))? (min|s), rest ([0-9]{1,4}) s(?:, note: (.*))?$"#)
     static let bullet = Rx(#"^\s*(?:(?:[-*•·▪◦‣>]+|\[[ x]?\]|#{1,6}|\(?[0-9]{1,2}\)|[0-9]{1,2}\.(?![0-9])|[a-z]\))\s*)+"#)
     static let label = Rx(#"^\s*(?:([a-f])([1-9])|([1-9])([a-f]))(?:[.):]|\s-)\s*|^\s*([A-F])([1-9])\s+(?=[A-Za-z])"#)
     static let supersetHead = Rx(#"^\s*(?:super[ -]?sets?|giant sets?|tri[ -]?sets?|circuit|ss)\b\s*[a-z0-9]?\s*(?:[:\-]|$)\s*"#)
@@ -190,6 +202,7 @@ private enum P {
     static let segments = Rx(#"\s+/\s+|\s*[;|•]\s*"#)
     static let carry = Rx(#"(?<![0-9.])([0-9]{1,2})\s*x\s*([0-9]{1,4})\s*m\b"#)
     static let aside = Rx(#"^\s*(?:warm[ -]?up|cool[ -]?down|cardio|notes?|tips?)\s*[:\-]"#)
+    static let cardioHead = Rx(#"^\s*cardio\s*[:\-]\s*(?=\S)"#)
     static let finisher = Rx(#"^\s*finisher\s*[:\-]\s*"#)
     static let leadingCount = Rx(#"^\s*([0-9]{1,3})\s+(?=[A-Za-z])(?!degree|sets?\b|reps?\b|x\b|s\b|sec|min|m\b)"#)
     static let pieces = Rx(#",|\s+\+\s*|\s+&\s+(?=[a-z])|\bsuper[ -]?set(?:ted)? with\b|\bfollowed by\b|\bthen\b"#)
@@ -204,7 +217,7 @@ private enum P {
     static let side = Rx(#"\b(?:each|per)\s+(?:side|leg|arm|hand)\b|/\s*(?:side|leg|arm)\b|\be/s\b|\bea\.?(?:\s+(?:side|leg|arm))?(?![a-z])"#)
     static let percent = Rx(#"(?:@\s*)?\b[0-9]{1,3}(?:\.[0-9])?\s*%(?:\s*(?:of\s+)?1\s*rm)?"#)
     static let weight = Rx(#"(?:@\s*|\+\s*|\bwith\s+|\bat\s+)?(?:\b[0-9]{1,2}\s*x\s*)?\b[0-9]{1,4}(?:\.[0-9]{1,2})?\s*(?:lbs?|pounds?|kgs?|kilos?|#)(?![a-z])(?:\s*(?:dbs?|dumbbells?)\b)?"#)
-    static let distance = Rx(#"\b[0-9]{1,4}\s*(?:meters?|metres?|yards?|yds?|feet|ft|miles?|km|steps)\b"#)
+    static let distance = Rx(#"\b(?:[0-9]{1,5}(?:[.,][0-9]{1,2})?\s*-?\s*(?:meters?|metres?|yards?|yds?|feet|ft|miles?|mi|km|k|steps)|[0-9]{3,5}\s*m)\b"#)
     static let bodyweight = Rx(#"@\s*(?:bw|body ?weight)\b"#)
     static let triple = Rx(#"(?<![0-9.])([0-9]{1,4}(?:\.[0-9])?)\s*x\s*([0-9]{1,3})\s*x\s*([0-9]{1,4}(?:\.[0-9])?)(?![0-9.])"#)
     static let setsOf = Rx(#"(?<![0-9.])([0-9]{1,2})(?:\s*-\s*[0-9]{1,2})?\s*(?:(?:working|work|hard)\s+)?sets?\s*(?:(?:of|x|×|@|:)\s*)?(?:([0-9]{1,4})(?:\s*(?:-|to)\s*([0-9]{1,4}))?|(amrap|max|failure))?\s*(seconds?|secs?\b|s\b|minutes?|mins?\b)?(?:\s*reps?\b)?"#)
@@ -214,6 +227,8 @@ private enum P {
     static let repsOnly = Rx(#"\breps?\s*[:=]\s*([0-9]{1,3})(?:\s*(?:-|to)\s*([0-9]{1,3}))?|(?<![0-9.])([0-9]{1,3})(?:\s*(?:-|to)\s*([0-9]{1,3}))?\s*reps?\b|(?<![a-z0-9])x\s*([0-9]{1,3})(?:\s*-\s*([0-9]{1,3}))?(?![a-z0-9])"#)
     static let amrap = Rx(#"\bamrap\b|\bmax(?:imum)?\s+reps?\b"#)
     static let time = Rx(#"(?<![0-9.])([0-9]{1,4})(?:\s*(?:-|to)\s*([0-9]{1,4}))?\s*-?\s*(seconds?|secs?|s|minutes?|mins?)\b(?:\s*(?:hold|each)\b)?"#)
+    /// "25:00", minutes and seconds.
+    static let clock = Rx(#"(?<![0-9:.])(?:([0-9]):)?([0-9]{1,3}):([0-5][0-9])(?![0-9:])"#)
     static let bareRange = Rx(#"(?<![0-9.])([0-9]{1,2})\s*(?:-|to)\s*([0-9]{1,2})(?![0-9])\s*$"#)
 
     static let parens = Rx(#"\(([^()]*)\)"#)
@@ -273,6 +288,11 @@ private struct Reader {
         let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
         if trimmed.isEmpty { block = nil; letter = nil; return }
         if let m = P.shared.first(trimmed) { shared(trimmed, m.g); return }
+        if let m = P.sharedCardio.first(trimmed) {
+            func seconds(_ s: String) -> String { Int(s).map { "\($0 * (m.g[6] == "min" ? 60 : 1))" } ?? "" }
+            shared(trimmed, Array(m.g[0...3]) + [seconds(m.g[4]), seconds(m.g[5]), " s", ""] + m.g[7...8], top: Cardio.maxSeconds)
+            return
+        }
         var line = Self.clean(raw)
         // "Push day / Bench 3x5 / Plank" is several lines written as one.
         let parts = split(line)
@@ -285,7 +305,12 @@ private struct Reader {
         // A lone star marks emphasis; between numbers it means "times".
         line = line.replacingOccurrences(of: "(?<=[0-9]) ?\\* ?(?=[0-9])", with: "x", options: .regularExpression).replacingOccurrences(of: "*", with: "")
 
-        // Warm-ups, cardio and tips are not exercises in the routine.
+        // "Cardio: 20 min treadmill" names an exercise; "Cardio: something easy" does not.
+        if let m = P.cardioHead.first(line) {
+            let tail = String(line[m.range.upperBound...]), found = matcher.match(extract(tail).0)
+            if let id = found.id, found.confidence != .none, matcher.cardio.contains(id) { items(tail, group: nil, raw: raw); return }
+        }
+        // Warm-ups, other cardio and tips are not exercises in the routine.
         if P.aside.test(line) { ignore(raw); return }
         line = P.finisher.replace(line, with: "")
         if let m = P.supersetHead.first(line) {
@@ -417,7 +442,7 @@ private struct Reader {
         if out.ignored.count < 50 { out.ignored.append(raw.trimmingCharacters(in: .whitespacesAndNewlines)) }
     }
 
-    private mutating func shared(_ line: String, _ g: [String]) {
+    private mutating func shared(_ line: String, _ g: [String], top: Int = 3600) {
         let typed = g[2]
         let found = matcher.match(typed)
         var group: Int?
@@ -426,7 +451,7 @@ private struct Reader {
             if letter?.0 != key || g[1].dropFirst() == "1" { groups += 1; letter = (key, groups) }
             group = letter?.1
         } else { letter = nil }
-        let lo = bound(Int(g[4]), 1, 3600), hi = bound(Int(g[5]) ?? Int(g[4]), 1, 3600)
+        let lo = bound(Int(g[4]), 1, top), hi = bound(Int(g[5]) ?? Int(g[4]), 1, top)
         append(ParsedExercise(id: count, line: line, typed: typed, exerciseId: found.id, confidence: found.confidence, alternatives: found.alternatives,
                               sets: bound(Int(g[3]), 1, 20), repLo: lo, repHi: hi, seconds: !g[6].isEmpty, rir: bound(Int(g[7]), 0, 10), restSec: bound(Int(g[8]), 0, 900),
                               superset: group, note: g[9].isEmpty ? nil : g[9]))
@@ -483,8 +508,8 @@ private struct Reader {
             let timed = u.hasPrefix("s") || u.hasPrefix("m")
             let k = u.hasPrefix("m") ? 60 : 1
             let b = hi ?? a
-            n.repLo = bound(min(a, b) * k, 1, timed ? 3600 : 200)
-            n.repHi = bound(max(a, b) * k, 1, timed ? 3600 : 200)
+            n.repLo = bound(min(a, b) * k, 1, timed ? Cardio.maxSeconds : 200)
+            n.repHi = bound(max(a, b) * k, 1, timed ? Cardio.maxSeconds : 200)
             n.seconds = timed
         }
         func seconds(_ value: String, _ unit: String) -> Int? {
@@ -564,6 +589,14 @@ private struct Reader {
             setReps(Int(g[1]), Int(g[2]), unit: g[3])
             return true
         }
+        if n.repLo == nil {
+            take(P.clock) { g, _ in
+                let s = (Int(g[1]) ?? 0) * 3600 + (Int(g[2]) ?? 0) * 60 + (Int(g[3]) ?? 0)
+                guard s > 0 else { return false }
+                n.repLo = bound(s, 1, Cardio.maxSeconds); n.repHi = n.repLo; n.seconds = true
+                return true
+            }
+        }
         if n.repLo == nil && n.sets == nil { take(P.leadingCount) { g, _ in setReps(Int(g[1]), nil); return true } }
         if n.repLo == nil { take(P.bareRange) { g, _ in setReps(Int(g[1]), Int(g[2])); return true } }
 
@@ -607,6 +640,8 @@ struct ExerciseMatcher {
     private struct Item { let id: String; let names: [Name]; let rank: Int; let owned: Bool; let equipment: Set<String> }
     private let items: [Item]
     private let vocabulary: Set<String>
+    /// Ids of the cardio exercises.
+    let cardio: Set<String>
     private var cache: [String: ExerciseMatch] = [:]
 
     private static let abbreviations: [String: String] = [
@@ -628,6 +663,8 @@ struct ExerciseMatcher {
         "curl": ("dumbbell-curl", false), "fly": ("cable-fly", false), "shoulder press": ("dumbbell-shoulder-press", false), "military press": ("barbell-overhead-press", true),
         "lunge": ("walking-lunge", false), "calf raise": ("standing-calf-raise", false), "leg curl": ("lying-leg-curl", false), "dip": ("parallel-bar-dip", true),
         "stiff leg deadlift": ("barbell-rdl", false), "sldl": ("barbell-rdl", false), "lateral raise": ("dumbbell-lateral-raise", false), "side lateral raise": ("dumbbell-lateral-raise", true),
+        "run": ("outdoor-run", false), "jog": ("outdoor-run", false), "walk": ("outdoor-walk", false), "treadmill": ("treadmill-run", false), "incline treadmill": ("treadmill-walk", true),
+        "bike": ("stationary-bike", false), "cycling": ("stationary-bike", false), "stairmaster": ("stair-climber", true), "assault bike": ("air-bike", true), "row machine": ("rowing-machine", false),
         "triceps extension": ("triceps-pushdown", false), "rear delt fly": ("dumbbell-rear-delt-fly", true), "hip thrust": ("barbell-hip-thrust", true), "leg raise": ("hanging-leg-raise", false),
     ]
     private static let equipmentWords: Set<String> = ["dumbbell", "barbell", "kettlebell", "cable", "band", "machine", "smith", "bodyweight"]
@@ -659,6 +696,7 @@ struct ExerciseMatcher {
             for n in names { gear.formUnion(n.set.intersection(Self.equipmentWords)) }
             return Item(id: e.id, names: names, rank: ExerciseSearch.common[e.id] ?? 999, owned: has, equipment: gear)
         }
+        cardio = Set(library.filter(\.isCardio).map(\.id))
         vocabulary = Set(items.flatMap { $0.names.flatMap(\.words) })
     }
 

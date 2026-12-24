@@ -130,7 +130,7 @@ struct RoutineEditor: View {
             }
         } header: {
             if !day.exercises.isEmpty {
-                Text("\(plural(day.exercises.count, "exercise")), about \(Coach.estimateMinutes(day.exercises)) min")
+                Text("\(plural(day.exercises.count, "exercise")), about \(model.estimateMinutes(day.exercises)) min")
                     .textCase(nil)
             }
         }
@@ -265,9 +265,15 @@ struct RoutineEditor: View {
         let old = entryValue(dayId, entryId).flatMap { model.exercise($0.exerciseId) }
         changeDay(dayId) { day in
             guard let i = day.exercises.firstIndex(where: { $0.id == entryId }) else { return }
-            // Reps and seconds are not interchangeable, so the range resets when the kind changes.
-            if (old?.measure ?? .reps) != next.measure {
+            // Reps, seconds and minutes of cardio are not interchangeable, so the range resets when the kind changes.
+            let same: Bool = old.map { $0.countsLike(next) } ?? (next.measure == .reps)
+            if !same {
                 let fresh = RoutineLogic.newExercise(next)
+                if old?.isCardio == true || next.isCardio {
+                    day.exercises[i].sets = fresh.sets
+                    day.exercises[i].rir = fresh.rir
+                    day.exercises[i].restSec = fresh.restSec
+                }
                 day.exercises[i].repLo = fresh.repLo
                 day.exercises[i].repHi = fresh.repHi
             }
@@ -279,8 +285,11 @@ struct RoutineEditor: View {
         guard let source = entryValue(dayId, entryId),
               let before = model.routine(id)?.days.first(where: { $0.id == dayId })?.exercises else { return }
         let measure = model.exercise(source.exerciseId)?.measure ?? .reps
+        let cardio = model.exercise(source.exerciseId)?.isCardio == true
         changeDay(dayId) { day in
             for k in day.exercises.indices {
+                // Four sets of lifting are not four runs, and the other way round.
+                guard (model.exercise(day.exercises[k].exerciseId)?.isCardio == true) == cardio else { continue }
                 day.exercises[k].sets = source.sets
                 day.exercises[k].rir = source.rir
                 day.exercises[k].restSec = source.restSec
@@ -400,10 +409,12 @@ private struct RoutineExerciseRow: View {
     private var timed: Bool { exercise?.measure == .seconds }
     /// "4 sets, 8 to 12 reps, 90 sec rest"
     private var detail: String {
-        "\(plural(entry.sets, "set")), \(rangeText(entry, joiner: " to ")) \(timed ? "seconds" : "reps"), \(entry.restSec) sec rest"
+        if exercise?.isCardio == true { return "\(plural(entry.sets, "set")), \(Cardio.targetText(entry.repLo, entry.repHi)), \(entry.restSec) sec rest" }
+        return "\(plural(entry.sets, "set")), \(rangeText(entry, joiner: " to ")) \(timed ? "seconds" : "reps"), \(entry.restSec) sec rest"
     }
     private var spoken: String {
-        var out = "\(exercise?.name ?? "Removed exercise"), \(plural(entry.sets, "set")) of \(rangeText(entry, joiner: " to ")) \(timed ? "seconds" : "reps"), \(entry.restSec) seconds rest"
+        let amount = exercise?.isCardio == true ? Cardio.targetText(entry.repLo, entry.repHi) : "\(rangeText(entry, joiner: " to ")) \(timed ? "seconds" : "reps")"
+        var out = "\(exercise?.name ?? "Removed exercise"), \(plural(entry.sets, "set")) of \(amount), \(entry.restSec) seconds rest"
         if inSuperset { out += ", in a superset" }
         if let note = entry.note, !note.isEmpty { out += ". \(note)" }
         return out
@@ -451,6 +462,7 @@ private struct RoutineExerciseSheet: View {
     }
 
     private func amounts(_ entry: RoutineExercise) -> some View {
+        let cardio = model.exercise(entry.exerciseId)?.isCardio == true
         let timed = model.exercise(entry.exerciseId)?.measure == .seconds
         let word = timed ? "seconds" : "reps"
         let step = timed ? 5 : 1
@@ -461,12 +473,22 @@ private struct RoutineExerciseSheet: View {
             Stepper(value: binding(\.sets, entry), in: 1...max(10, entry.sets)) {
                 value("Sets", "\(entry.sets)")
             }
-            // Each end is bounded by the other, which keeps low at or under high.
-            Stepper(value: binding(\.repLo, entry), in: 1...lowTop, step: step) {
-                value("Fewest \(word)", "\(entry.repLo)")
-            }
-            Stepper(value: binding(\.repHi, entry), in: highBottom...max(cap, highBottom, entry.repHi), step: step) {
-                value("Most \(word)", "\(entry.repHi)")
+            if cardio {
+                Stepper {
+                    value("Time", Cardio.targetText(entry.repLo, entry.repHi))
+                } onIncrement: {
+                    nudgeTime(entry, by: 1)
+                } onDecrement: {
+                    nudgeTime(entry, by: -1)
+                }
+            } else {
+                // Each end is bounded by the other, which keeps low at or under high.
+                Stepper(value: binding(\.repLo, entry), in: 1...lowTop, step: step) {
+                    value("Fewest \(word)", "\(entry.repLo)")
+                }
+                Stepper(value: binding(\.repHi, entry), in: highBottom...max(cap, highBottom, entry.repHi), step: step) {
+                    value("Most \(word)", "\(entry.repHi)")
+                }
             }
             Stepper(value: binding(\.restSec, entry), in: 0...max(600, entry.restSec), step: 15) {
                 value("Rest", "\(entry.restSec) s")
@@ -482,12 +504,14 @@ private struct RoutineExerciseSheet: View {
         let entry = list[index]
         return Section {
             DisclosureGroup("More", isExpanded: $showMore) {
-                Stepper(value: binding(\.rir, entry), in: 0...max(5, entry.rir)) {
-                    value("Reps in reserve", "\(entry.rir)")
+                if model.exercise(entry.exerciseId)?.isCardio != true {
+                    Stepper(value: binding(\.rir, entry), in: 0...max(5, entry.rir)) {
+                        value("Reps in reserve", "\(entry.rir)")
+                    }
+                    Text("How many more good reps you could do when you stop a set.")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
                 }
-                Text("How many more good reps you could do when you stop a set.")
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
                 TextField("Note", text: note(entry), axis: .vertical)
                     .lineLimit(1...4)
                 if index + 1 < list.count {
@@ -527,6 +551,10 @@ private struct RoutineExerciseSheet: View {
                   let i = routine.days[d].exercises.firstIndex(where: { $0.id == entryId }) else { return }
             edit(&routine.days[d].exercises[i])
         }
+    }
+    private func nudgeTime(_ entry: RoutineExercise, by presses: Int) {
+        let time = max(15, Cardio.nudge(entry.repHi, by: presses))
+        change { $0.repLo = time; $0.repHi = time }
     }
     private func binding(_ key: WritableKeyPath<RoutineExercise, Int>, _ entry: RoutineExercise) -> Binding<Int> {
         Binding<Int>(get: { entry[keyPath: key] }, set: { new in change { $0[keyPath: key] = new } })

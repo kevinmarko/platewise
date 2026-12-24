@@ -70,9 +70,11 @@ public extension AppModel {
     func logCurrentSetFromShortcut() -> ShortcutReply {
         guard let s = active else { return ShortcutReply("No workout is in progress.") }
         if s.exercises.isEmpty { return ShortcutReply("Your workout has no exercises yet.") }
-        guard let entry = WorkoutLogic.nextUp(s), let set = WorkoutLogic.currentSet(entry) else { return ShortcutReply("Every set is already logged. Open Platewise to finish.") }
+        guard let entry = WorkoutLogic.nextUp(s), let shown = WorkoutLogic.currentSet(entry) else { return ShortcutReply("Every set is already logged. Open Platewise to finish.") }
+        var set = shown
+        if let w = stopwatch(for: set.id) { set.reps = max(1, w.seconds()) }
         let what = "\(name(entry.exerciseId)), \(spoken(set, entry.exerciseId))"
-        guard let done = logSet(entry.id, set.id, weightKg: set.weightKg, reps: set.reps, rir: set.type == .warmup ? nil : set.rir) else { return ShortcutReply("That set is already logged.") }
+        guard let done = logSet(entry.id, set.id, weightKg: set.weightKg, reps: set.reps, rir: set.type == .warmup ? nil : set.rir, distanceM: set.distanceM) else { return ShortcutReply("That set is already logged.") }
         if let problem = saveError { return ShortcutReply(problem) }
         let rest = done.rest > 0 ? " Rest \(plural(done.rest, "second"))." : ""
         return ShortcutReply("Logged \(what).\(rest) \(nextText())")
@@ -103,6 +105,7 @@ public extension AppModel {
     }
     private func spoken(_ set: SetLog, _ exerciseId: String) -> String {
         let ex = exercise(exerciseId)
+        if ex?.isCardio == true { return Cardio.spoken(seconds: set.reps, meters: set.distanceM, ex, unit) }
         let amount = plural(set.reps, ex?.measure == .seconds ? "second" : "rep")
         guard set.weightKg > 0 else { return amount }
         return "\(ex?.loading == .bodyweight ? "plus " : "")\(weightText(set.weightKg, unit)) for \(amount)"

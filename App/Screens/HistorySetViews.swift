@@ -60,6 +60,7 @@ struct HistoryPlanText: View {
     }
     private var planned: String? {
         guard let t = entry.target else { return nil }
+        if info?.isCardio == true { return "Planned: \(plural(t.sets, "set")) of \(Cardio.targetText(t.repLo, t.repHi))" }
         let range = t.repLo == t.repHi ? "\(t.repLo)" : "\(t.repLo) to \(t.repHi)"
         let what = info?.measure == .seconds ? "seconds" : "reps"
         return "Planned: \(plural(t.sets, "set")) of \(range) \(what), \(plural(t.rir, "rep")) in reserve"
@@ -96,7 +97,7 @@ struct HistorySetRow: View {
         Text(label).font(.subheadline).foregroundStyle(.secondary).frame(minWidth: 80, alignment: .leading)
     }
     private var value: some View {
-        Text(HistoryText.set(set.weightKg, set.reps, unit, info))
+        Text(HistoryText.set(set.weightKg, set.reps, unit, info, distance: set.distanceM))
             .monospacedDigit()
             .foregroundStyle(set.done ? Color.primary : Color.secondary)
     }
@@ -113,7 +114,7 @@ struct HistorySetRow: View {
     private var spoken: String {
         var parts = [label]
         if set.type == .drop || set.type == .failure { parts.append(HistoryText.typeName(set.type)) }
-        parts.append(HistoryText.set(set.weightKg, set.reps, unit, info))
+        parts.append(info?.isCardio == true ? Cardio.spoken(seconds: set.reps, meters: set.distanceM, info, unit) : HistoryText.set(set.weightKg, set.reps, unit, info))
         if let rir = set.rir { parts.append("\(plural(rir, "rep")) in reserve") }
         if !set.done { parts.append("not done") }
         if set.pain == true { parts.append("pain flagged") }
@@ -131,6 +132,7 @@ struct HistorySetEditor: View {
     let remove: () -> Void
 
     private var seconds: Bool { info?.measure == .seconds }
+    private var cardio: Bool { info?.isCardio == true }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -144,20 +146,36 @@ struct HistorySetEditor: View {
                 .accessibilityLabel("Delete \(label.lowercased())")
             }
             ViewThatFits(in: .horizontal) {
-                HStack(alignment: .bottom, spacing: 12) { weight.frame(minWidth: 150); reps.frame(minWidth: 150) }
-                VStack(spacing: 8) { weight; reps }
+                HStack(alignment: .bottom, spacing: 12) { numbers }
+                VStack(spacing: 8) { numbers }
             }
-            Picker("Set type", selection: typeBinding) {
-                ForEach(SetType.allCases, id: \.self) { t in Text(HistoryText.typeName(t)).tag(t) }
-            }
-            Picker("Reps in reserve", selection: rirBinding) {
-                Text("Not set").tag(-1)
-                ForEach(rirChoices, id: \.self) { n in Text("\(n)").tag(n) }
+            if !cardio {
+                Picker("Set type", selection: typeBinding) {
+                    ForEach(SetType.allCases, id: \.self) { t in Text(HistoryText.typeName(t)).tag(t) }
+                }
+                Picker("Reps in reserve", selection: rirBinding) {
+                    Text("Not set").tag(-1)
+                    ForEach(rirChoices, id: \.self) { n in Text("\(n)").tag(n) }
+                }
             }
             Toggle("Done", isOn: doneBinding)
             Toggle("Pain", isOn: painBinding)
         }
         .padding(.vertical, 4)
+    }
+    @ViewBuilder private var numbers: some View {
+        if cardio {
+            CardioTimeStepper(seconds: set.reps) { v in change { $0.reps = v } }.frame(minWidth: 150)
+            if info.map(Cardio.hasDistance) ?? true {
+                CardioDistanceStepper(exercise: info, meters: set.distanceM, unit: unit) { v in
+                    change { $0.distanceM = v.flatMap { $0 > 0 ? $0 : nil } }
+                }
+                .frame(minWidth: 150)
+            }
+        } else {
+            weight.frame(minWidth: 150)
+            reps.frame(minWidth: 150)
+        }
     }
     private var weight: some View {
         NumberStepper(label: "\(info?.loading == .bodyweight ? "Added weight" : "Weight"), \(unit.rawValue)",

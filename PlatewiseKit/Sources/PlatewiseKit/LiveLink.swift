@@ -143,6 +143,7 @@ enum LiveMerge {
                 if before.weightKg != after.weightKg { x.weightKg = after.weightKg }
                 if before.reps != after.reps { x.reps = after.reps }
                 if before.rir != after.rir { x.rir = after.rir }
+                if before.distanceM != after.distanceM { x.distanceM = after.distanceM }
                 if before.done && !after.done { x.done = false; x.completedAt = nil }
                 else if x.done && before.completedAt != after.completedAt { x.completedAt = after.completedAt }
             }

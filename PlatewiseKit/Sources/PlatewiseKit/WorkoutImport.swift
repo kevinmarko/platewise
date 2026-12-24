@@ -28,6 +28,8 @@ public enum WorkoutImport {
         public var reps: Int
         public var seconds: Int
         public var rir: Int?
+        /// 0 when the file gives none.
+        public var meters: Double = 0
     }
     public struct Block: Sendable { public var name: String; public var note: String; public var sets: [Row] }
     public struct Workout: Sendable, Identifiable {
@@ -119,6 +121,8 @@ public enum WorkoutImport {
         let cExercise = col(hevy ? "exercise_title" : "exercise name"), cSet = col(hevy ? "set_type" : "set order")
         let cKg = col("weight_kg", "weight (kg)"), cLb = col("weight_lbs", "weight_lb", "weight (lbs)", "weight (lb)"), cPlain = col("weight"), cRowUnit = col("weight unit")
         let cReps = col("reps"), cSeconds = col("duration_seconds", "seconds"), cRPE = col("rpe")
+        let cKm = col("distance_km", "distance (km)"), cMiles = col("distance_miles", "distance (miles)", "distance (mi)")
+        let cMeters = col("distance_meters", "distance (meters)", "distance (m)"), cDistance = col("distance"), cDistanceUnit = col("distance unit")
         let cNote = col("exercise_notes", "notes"), cWorkoutNote = col("description", "workout notes")
         let cDuration = col("duration", "workout duration", "duration (sec)")
         guard cReps != nil || cSeconds != nil, cKg != nil || cLb != nil || cPlain != nil else { throw notOurs }
@@ -154,7 +158,21 @@ public enum WorkoutImport {
             else { skipped += 1; continue } // "Rest Timer" and "Note" rows are not sets.
 
             let reps = clampedInt(number(at(cReps)) ?? 0), seconds = clampedInt(number(at(cSeconds)) ?? 0)
-            guard reps > 0 || seconds > 0, reps <= 10_000, seconds <= 100_000 else { skipped += 1; continue }
+            // A bare distance goes with the weight unit, like the app that wrote it does.
+            var meters = 0.0
+            if let v = number(at(cMeters)) { meters = v }
+            else if let v = number(at(cKm)) { meters = v * DistanceUnit.km.meters }
+            else if let v = number(at(cMiles)) { meters = v * DistanceUnit.mi.meters }
+            else if let v = number(at(cDistance)), v > 0 {
+                let u = at(cDistanceUnit).lowercased()
+                if u == "m" || u.hasPrefix("met") { meters = v }
+                else if u.hasPrefix("k") { meters = v * DistanceUnit.km.meters }
+                else if u.hasPrefix("mi") { meters = v * DistanceUnit.mi.meters }
+                else { meters = v * (options.unit == .kg ? DistanceUnit.km : .mi).meters; unitAssumed = true }
+            }
+            meters = Cardio.clean(meters) ?? 0
+            // A distance alone says something about a run, but not about a carry.
+            guard reps > 0 || seconds > 0 || (meters > 0 && Cardio.kind(named: exercise) != nil), reps <= 10_000, seconds <= 100_000 else { skipped += 1; continue }
 
             var weight = 0.0, unit = options.unit
             if let v = number(at(cKg)) { weight = v; unit = .kg }
@@ -180,7 +198,7 @@ public enum WorkoutImport {
                 byKey[key] = Workout(id: "import-" + hash(key), name: name, start: start, end: end, note: "", blocks: [])
             }
             let note = at(cNote), workoutNote = at(cWorkoutNote)
-            let set = Row(type: type, weightKg: toKg(weight, unit), reps: max(0, reps), seconds: max(0, seconds), rir: rir)
+            let set = Row(type: type, weightKg: toKg(weight, unit), reps: max(0, reps), seconds: max(0, seconds), rir: rir, meters: meters)
             byKey[key]!.append(set, exercise: exercise, note: note, workoutNote: workoutNote)
         }
 
@@ -197,7 +215,7 @@ public enum WorkoutImport {
         let sameName = Set(existing.map { "\(minute($0.startedAt))|\($0.name.lowercased())" })
         let fresh = file.workouts.filter { !ids.contains($0.id) && !sameName.contains("\(minute($0.start))|\($0.name.lowercased())") }
 
-        var order: [String] = [], shown: [String: String] = [:], count: [String: Int] = [:], timed: [String: Bool] = [:], weighted: [String: Bool] = [:]
+        var order: [String] = [], shown: [String: String] = [:], count: [String: Int] = [:], timed: [String: Bool] = [:], weighted: [String: Bool] = [:], far: [String: Bool] = [:]
         for w in fresh {
             for b in w.blocks {
                 let k = ExerciseNameMatcher.key(b.name)
@@ -205,6 +223,7 @@ public enum WorkoutImport {
                 count[k, default: 0] += b.sets.count
                 if b.sets.contains(where: { $0.reps > 0 }) { timed[k] = false }
                 if b.sets.contains(where: { $0.weightKg != 0 }) { weighted[k] = true }
+                if b.sets.contains(where: { $0.meters > 0 }) { far[k] = true }
             }
         }
         let matcher = ExerciseNameMatcher(library: library)
@@ -212,21 +231,24 @@ public enum WorkoutImport {
             let name = shown[k]!, isTimed = timed[k] == true
             var found = matcher.match(name)
             var suggestions: [String] = []
+            // Time without reps, and a cardio name or a distance covered without a weight.
+            let isCardio = isTimed && (Cardio.kind(named: name) != nil || (far[k] == true && weighted[k] != true))
             // Reps and seconds are not interchangeable.
             if let id = found, let e = matcher.byId[id], (e.measure == .seconds) != isTimed { found = nil; suggestions = [id] }
-            if found == nil { for s in matcher.suggestions(name) where !suggestions.contains(s) { suggestions.append(s) } }
+            if found == nil { for s in matcher.suggestions(name) where !suggestions.contains(s) && (isTimed || matcher.byId[s]?.isCardio != true) { suggestions.append(s) } }
             return NameMatch(id: k, name: name, setCount: count[k] ?? 0, matched: found, suggestions: Array(suggestions.prefix(4)),
-                             newExercise: newExercise(name, key: k, timed: isTimed, weighted: weighted[k] == true))
+                             newExercise: newExercise(name, key: k, timed: isTimed, weighted: weighted[k] == true, cardio: isCardio))
         }
         return Plan(source: file.source, unitAssumed: file.unitAssumed, dateOrderAssumed: file.dateOrderAssumed, skippedRows: file.skippedRows,
                     workouts: fresh, duplicates: file.workouts.count - fresh.count, names: names.sorted { $0.setCount > $1.setCount })
     }
 
-    static func newExercise(_ name: String, key: String, timed: Bool, weighted: Bool) -> Exercise {
+    static func newExercise(_ name: String, key: String, timed: Bool, weighted: Bool, cardio: Bool = false) -> Exercise {
         let words = Set(key.split(separator: " ").map(String.init))
         let eq = ExerciseNameMatcher.equipment(in: words)
         let loading: Loading
         switch eq {
+        case _ where cardio: loading = .bodyweight
         case .barbell: loading = .barbell
         case .dumbbell: loading = .perHand
         case .machine, .cable: loading = .stack
@@ -234,7 +256,7 @@ public enum WorkoutImport {
         default: loading = weighted ? .single : .bodyweight
         }
         return Exercise(id: "custom-" + hash(key), name: name, pattern: .isolation, primary: [], equipment: eq.map { [$0] } ?? [],
-                        loading: loading, measure: timed ? .seconds : .reps, compound: false, custom: true)
+                        loading: loading, measure: timed ? .seconds : .reps, compound: false, custom: true, cardio: cardio ? true : nil)
     }
 
     /// Turns a planned workout into a finished session.
@@ -246,6 +268,9 @@ public enum WorkoutImport {
             let sets = b.sets.compactMap { r -> SetLog? in
                 let amount = ex.measure == .seconds ? (r.seconds > 0 ? r.seconds : r.reps) : (r.reps > 0 ? r.reps : r.seconds)
                 n += 1
+                if ex.isCardio {
+                    return SetLog(id: "\(w.id)-s\(n)", type: r.type, weightKg: 0, reps: amount, done: true, completedAt: w.start + Double(n), distanceM: r.meters)
+                }
                 return SetLog(id: "\(w.id)-s\(n)", type: r.type, weightKg: r.weightKg, reps: amount, rir: r.rir, done: true, completedAt: w.start + Double(n))
             }
             entries.append(SessionExercise(id: "\(w.id)-e\(i)", exerciseId: ex.id, note: b.note.isEmpty ? nil : b.note, sets: sets))
@@ -487,7 +512,10 @@ struct ExerciseNameMatcher {
         ("Hip Thrust (Machine)", "machine-hip-thrust"), ("Hip Abductor (Machine)", "hip-abduction-machine"), ("Hip Adductor (Machine)", "hip-adduction-machine"),
         ("Seated Calf Raise (Machine)", "seated-calf-raise"), ("Standing Calf Raise (Machine)", "machine-calf-raise"),
         ("Bulgarian Split Squat (Dumbbell)", "bulgarian-split-squat"), ("Lunge (Dumbbell)", "dumbbell-reverse-lunge"),
-        ("Goblet Squat (Kettlebell)", "kettlebell-goblet-squat"), ("T Bar Row", "t-bar-row"), ("Hanging Leg Raise", "hanging-leg-raise"),
+        ("Goblet Squat (Kettlebell)", "kettlebell-goblet-squat"), ("T Bar Row", "t-bar-row"),
+        ("Running (Treadmill)", "treadmill-run"), ("Treadmill", "treadmill-run"), ("Running", "outdoor-run"), ("Walking", "outdoor-walk"), ("Hiking", "outdoor-walk"),
+        ("Cycling", "outdoor-cycling"), ("Cycling (Indoor)", "stationary-bike"), ("Spinning", "stationary-bike"), ("Rowing (Machine)", "rowing-machine"),
+        ("Elliptical Machine", "elliptical"), ("Elliptical Trainer", "elliptical"), ("Stair Machine", "stair-climber"), ("Stair Machine (Steps)", "stair-climber"), ("Stair Machine (Floors)", "stair-climber"), ("Hanging Leg Raise", "hanging-leg-raise"),
     ].map { (key($0.0), $0.1) }, uniquingKeysWith: { a, _ in a })
 
     static func words(_ s: String) -> [String] {
