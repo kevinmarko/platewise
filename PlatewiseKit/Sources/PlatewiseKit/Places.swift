@@ -58,6 +58,25 @@ public extension Profile {
         return list
     }
 
+    /// Changes the display unit. A bar or smallest plate left at the old unit's usual one becomes the new unit's usual one.
+    /// Weights you set yourself, and the plates and dumbbells you listed, are things in the room: they stay as they are.
+    mutating func setUnit(_ new: WeightUnit) {
+        guard new != unit else { return }
+        let old = unit, listed = ownedPlates != nil
+        func usualPlate(_ u: WeightUnit) -> Double { toKg(u == .lb ? 2.5 : 1.25, u) }
+        func bar(_ kg: Double) -> Double { abs(kg - toKg(defaultBar(old), old)) < 0.01 ? toKg(defaultBar(new), new) : kg }
+        func plate(_ kg: Double) -> Double { abs(kg - usualPlate(old)) < 0.01 ? usualPlate(new) : kg }
+        unit = new
+        barKg = bar(barKg)
+        if !listed { smallestPlateKg = plate(smallestPlateKg) }
+        places = places?.map { place in
+            var p = place
+            p.barKg = bar(p.barKg)
+            if (p.plates ?? []).isEmpty { p.smallestPlateKg = plate(p.smallestPlateKg) }
+            return p
+        }
+    }
+
     /// Stores the list and copies the chosen place into the fields the rest of the app reads.
     private mutating func keep(_ list: [Place], current: String) {
         let chosen = list.first { $0.id == current } ?? list[0]

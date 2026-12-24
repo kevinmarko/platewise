@@ -69,7 +69,8 @@ extension Coach {
 
     /// Ramp-up sets for heavy barbell and machine compounds.
     public static func warmupSets(workingKg: Double, exercise ex: Exercise, profile: Profile) -> [WarmupSet] {
-        guard ex.compound, ex.measure == .reps, ex.loading == .barbell || ex.loading == .stack else { return [] }
+        // On an assisted machine the number is help, so a share of it would be harder than the work itself.
+        guard ex.compound, ex.measure == .reps, ex.loading == .barbell || ex.loading == .stack, !isAssisted(ex) else { return [] }
         var out: [WarmupSet] = []
         for (pct, reps) in K.warmup {
             let kg = max(snapLoad(workingKg * pct, ex, profile), barFor(ex, profile))

@@ -14,6 +14,8 @@ public struct LoggedSet: Hashable, Sendable {
     public var exerciseEntryId: String, setId: String, rest: Int
     var was: SetLog
     var carried: [String: Double]
+    /// The weight that was carried to them.
+    var weightKg: Double
     /// Which logging this undoes. The other device may have undone it and logged the set again.
     var at: Millis
 }
@@ -180,10 +182,16 @@ public final class AppModel {
         guard let old = session(id) else { throw WorkoutError.notFound }
         if screening?.status == .refer && old.exercises.contains(where: { $0.prescription != nil }) { throw WorkoutError.screeningRefer }
         let now = nowMs()
-        let list = old.exercises.map { e -> SessionExercise in
-            let ex = byId[e.exerciseId], reps = e.sets.filter { $0.type != .warmup }.map(\.reps)
+        let list = old.exercises.enumerated().compactMap { i, e -> SessionExercise? in
+            // A swap part way left two entries that share one set count.
+            // Looked for anywhere: the replacement may have been moved later.
+            let split = old.exercises.enumerated().contains { $0.offset != i && $0.element.substitutedFrom == e.exerciseId }
+            let ex = byId[e.exerciseId], reps = e.sets.filter { $0.type != .warmup && (!split || $0.done) }.map(\.reps)
+            // Swapped away before a single set: only the replacement is repeated.
+            if split && reps.isEmpty { return nil }
             var t = e.target ?? WorkoutLogic.defaultTarget(ex, p)
             if e.target == nil, let lo = reps.min(), let hi = reps.max() { t.sets = reps.count; t.repLo = lo; t.repHi = hi }
+            if split { t.sets = reps.count }
             return WorkoutLogic.build(RoutineExercise(exerciseId: e.exerciseId, sets: t.sets, repLo: t.repLo, repHi: t.repHi, rir: t.rir, restSec: t.restSec, supersetGroup: t.supersetGroup), exercise: ex, sessions: sessions, profile: p, now: now)
         }
         return begin(Session(name: old.name, routineId: old.routineId, dayId: old.dayId, startedAt: now, exercises: list))
@@ -231,7 +239,7 @@ public final class AppModel {
         s.exercises[e].sets[i].done = true; s.exercises[e].sets[i].completedAt = max(nowMs(), latest + 1)
         let secs = WorkoutLogic.restAfter(s, s.exercises[e], s.exercises[e].sets[i])
         active = s; setRest(secs > 0 ? RestState(endsAt: nowMs() + Double(secs) * 1000, total: secs) : nil); writeActive()
-        return LoggedSet(exerciseEntryId: entryId, setId: setId, rest: secs, was: was, carried: carried, at: s.exercises[e].sets[i].completedAt ?? 0)
+        return LoggedSet(exerciseEntryId: entryId, setId: setId, rest: secs, was: was, carried: carried, weightKg: weightKg, at: s.exercises[e].sets[i].completedAt ?? 0)
     }
     /// False when that logging is already gone, for example undone on the other device.
     @discardableResult public func undo(_ l: LoggedSet) -> Bool {
@@ -239,7 +247,8 @@ public final class AppModel {
         change(l.exerciseEntryId) { e in
             for k in e.sets.indices {
                 if e.sets[k].id == l.setId { let now = e.sets[k]; e.sets[k] = l.was; e.sets[k].pain = now.pain; e.sets[k].type = now.type }
-                else if let kg = l.carried[e.sets[k].id], !e.sets[k].done { e.sets[k].weightKg = kg }
+                // A weight changed since it was carried over is left alone.
+                else if let kg = l.carried[e.sets[k].id], !e.sets[k].done, e.sets[k].weightKg == l.weightKg { e.sets[k].weightKg = kg }
             }
         }
         setRest(nil); onWorkoutChange?(active, rest)
@@ -264,7 +273,10 @@ public final class AppModel {
         guard let p = profile, let entry = active?.exercises.first(where: { $0.id == entryId }), let ex = byId[entry.exerciseId], !ex.isCardio else { return }
         let kg = entry.sets.first { $0.type != .warmup }?.weightKg ?? entry.sets.last?.weightKg ?? 0, warm = entry.sets.filter { $0.type == .warmup }.count
         let list = kg > 0 ? Coach.warmupSets(workingKg: kg, exercise: ex, profile: p) : []
-        let w = warm < list.count ? list[warm] : WarmupSet(weightKg: Coach.fitLoad(max(Coach.barFor(ex, p), snapKg(kg / 2, p.unit, step: weightStep(p.unit, ex), mode: .down)), ex, p), reps: ex.measure == .seconds ? 20 : 8)
+        // Easier means less weight, except on an assisted machine, where it means more help.
+        let easier = Coach.isAssisted(ex) && kg > 0 ? max(Coach.snapLoad(kg * 1.25, ex, p), Coach.nextUp(kg, ex, p))
+            : Coach.fitLoad(max(Coach.barFor(ex, p), snapKg(kg / 2, p.unit, step: weightStep(p.unit, ex), mode: .down)), ex, p)
+        let w = warm < list.count ? list[warm] : WarmupSet(weightKg: easier, reps: ex.measure == .seconds ? 20 : 8)
         change(entryId) { $0.sets.insert(SetLog(type: .warmup, weightKg: w.weightKg, reps: w.reps), at: min(warm, $0.sets.count)) }
     }
     /// Returns the removed set and its place, for undo.
@@ -293,8 +305,19 @@ public final class AppModel {
         else if let was = byId[old.exerciseId], was.measure != ex.measure { var d = WorkoutLogic.defaultTarget(ex, p); d.sets = t.sets; d.supersetGroup = t.supersetGroup; t = d }
         let hard = byId[old.exerciseId].map { $0.isCardio != ex.isCardio } == true ? 0 : done.filter { $0.type != .warmup }.count
         var next = WorkoutLogic.build(RoutineExercise(exerciseId: ex.id, sets: t.sets, repLo: t.repLo, repHi: t.repHi, rir: t.rir, restSec: t.restSec, supersetGroup: t.supersetGroup), exercise: ex, sessions: sessions, profile: p, now: nowMs(), warmups: done.isEmpty, count: done.isEmpty ? nil : max(1, t.sets - hard))
-        next.substitutedFrom = old.exerciseId
-        if done.isEmpty { s.exercises[i] = next } else { s.exercises[i].sets = old.sets.filter { $0.done || $0.pain == true }; s.exercises.insert(next, at: i + 1) }
+        // A split exercise asks only for what is left, so history does not read it as cut short.
+        if !done.isEmpty {
+            let left = max(1, t.sets - hard)
+            next.target?.sets = left
+            if let reps = next.prescription?.reps, reps.count > left { next.prescription?.reps = Array(reps.prefix(left)) }
+        }
+        // A pain flag stays with the exercise that hurt, logged or not.
+        let stays = old.sets.filter { $0.done || $0.pain == true }
+        // Replaced before anything was logged, the one in between never happened: the swap is from the one before it.
+        let from = stays.isEmpty ? old.substitutedFrom ?? old.exerciseId : old.exerciseId
+        // Straight back to the original, with no part of it kept, is no swap at all.
+        next.substitutedFrom = from == ex.id && !s.exercises.contains { $0.id != old.id && $0.exerciseId == from } ? nil : from
+        if stays.isEmpty { s.exercises[i] = next } else { s.exercises[i].sets = stays; s.exercises.insert(next, at: i + 1) }
         active = s; writeActive(); return next.id
     }
     public func removeFromWorkout(_ entryId: String) { guard var s = active else { return }; s.exercises.removeAll { $0.id == entryId }; active = s; writeActive() }
@@ -346,18 +369,26 @@ public final class AppModel {
         guard open.count <= 1, Set(f.sessions.map(\.id)).count == f.sessions.count, Set(f.routines.map(\.id)).count == f.routines.count else { throw BackupProblem(message: "This backup is damaged. Nothing was changed.") }
         let old = (active.map { [$0] } ?? []) + sessions
         let keep = Set(f.sessions.map(\.id))
-        do { for s in f.sessions { try storage.save(s, to: storage.sessionURL(s.id)) } } catch {
+        let newRoutines = f.routines.sorted { $0.updatedAt > $1.updatedAt }, newBody = f.bodyMetrics.sorted { $0.at < $1.at }
+        let newMeasurements = (f.bodyMeasurements ?? []).sorted { $0.at < $1.at }
+        // Everything is written before anything old is deleted, so a full disk leaves the old data whole.
+        do {
+            for s in f.sessions { try storage.save(s, to: storage.sessionURL(s.id)) }
+            try storage.save(p, to: storage.url("profile")); try storage.save(newRoutines, to: storage.url("routines"))
+            try storage.save(f.customExercises, to: storage.url("exercises")); try storage.save(newBody, to: storage.url("body"))
+            try storage.save(newMeasurements, to: storage.url("measurements"))
+        } catch {
             for s in f.sessions where !old.contains(where: { $0.id == s.id }) { storage.remove(storage.sessionURL(s.id)) }
             for s in old { write(s, to: storage.sessionURL(s.id)) }
+            if let profile { write(profile, "profile") } else { storage.remove(storage.url("profile")) }
+            write(routines, "routines"); write(customExercises, "exercises"); write(bodyMetrics, "body"); writeMeasurements()
             throw BackupProblem(message: "There was no room to save the backup. Nothing was changed.")
         }
         for s in old where !keep.contains(s.id) { storage.remove(storage.sessionURL(s.id)) }
-        profile = p; routines = f.routines.sorted { $0.updatedAt > $1.updatedAt }; customExercises = f.customExercises; bodyMetrics = f.bodyMetrics.sorted { $0.at < $1.at }
-        bodyMeasurements = (f.bodyMeasurements ?? []).sorted { $0.at < $1.at }; writeMeasurements()
+        profile = p; routines = newRoutines; customExercises = f.customExercises; bodyMetrics = newBody; bodyMeasurements = newMeasurements
         sessions = f.sessions.filter { $0.endedAt != nil }.sorted { $0.startedAt > $1.startedAt }; active = open.first
         active?.source = nil // it goes on here, wherever it was started
         setRest(nil); setStopwatch(nil); rebuildLibrary()
-        write(p, "profile"); write(routines, "routines"); write(customExercises, "exercises"); write(bodyMetrics, "body")
         onWorkoutChange?(active, nil); onDataChange?()
         return "Restored \(plural(sessions.count, "workout")) and \(plural(routines.count, "routine"))."
     }
@@ -365,9 +396,10 @@ public final class AppModel {
     public func exportCSV() -> Data {
         let u = unit; let f = ISO8601DateFormatter(); f.timeZone = .current
         var rows = ["Date,Workout,Exercise,Set,Type,Weight (\(u.rawValue)),Reps,Seconds,Reps in reserve,Pain,Note,Distance (\(Cardio.distanceUnit(nil, u).rawValue))"]
-        for s in sessions { for e in s.exercises { let timed = byId[e.exerciseId]?.measure == .seconds
+        for s in sessions { let date = f.string(from: s.startedAt.date)
+            for e in s.exercises { let timed = byId[e.exerciseId]?.measure == .seconds
             for (i, x) in e.sets.enumerated() where x.done {
-                let cells: [String] = [f.string(from: s.startedAt.date), CSV.field(s.name), CSV.field(name(e.exerciseId)), String(i + 1), x.type.rawValue, numText(fromKg(x.weightKg, u)), timed ? "" : String(x.reps), timed ? String(x.reps) : "", x.rir.map { String($0) } ?? "", x.pain == true ? "yes" : "", CSV.field(e.note ?? ""), x.distanceM.map { numText(Cardio.fromMeters($0, Cardio.distanceUnit(nil, u))) } ?? ""]
+                let cells: [String] = [date, CSV.field(s.name), CSV.field(name(e.exerciseId)), String(i + 1), x.type.rawValue, numText(fromKg(x.weightKg, u)), timed ? "" : String(x.reps), timed ? String(x.reps) : "", x.rir.map { String($0) } ?? "", x.pain == true ? "yes" : "", CSV.field(e.note ?? ""), x.distanceM.map { numText(Cardio.fromMeters($0, Cardio.distanceUnit(nil, u))) } ?? ""]
                 rows.append(cells.joined(separator: ","))
             } } }
         return Data(("\u{FEFF}" + rows.joined(separator: "\r\n") + "\r\n").utf8)
@@ -413,6 +445,13 @@ public final class AppModel {
         var s = s
         if s.review == nil, let p = profile { s.review = Coach.reviewSession(s, previous: sessions.filter { $0.startedAt < s.startedAt }, library: library, profile: p, now: s.endedAt ?? nowMs()) }
         insert(s); onDataChange?(); return true
+    }
+
+    /// Writes a finished workout again. True only if it is safely on disk, which is what the Watch needs to hear before it drops its copy.
+    public func persist(_ id: String) -> Bool {
+        guard let s = session(id) else { return false }
+        do { try storage.save(s, to: storage.sessionURL(id)); return true }
+        catch { saveError = "That change could not be saved. Your iPhone may be out of space."; return false }
     }
 
     // MARK: Live link. Called by LiveLink only.

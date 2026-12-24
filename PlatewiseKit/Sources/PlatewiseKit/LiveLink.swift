@@ -338,8 +338,11 @@ public enum LiveEvent: Sendable {
         if index(s.id) == nil { records.append(LiveRecord(id: s.id, owner: s.owner, doc: nil, health: s.health, touched: nowMs())) }
         guard let i = index(s.id), records[i].owner == s.owner else { return }
         setPeer(s.here)
-        // Without a doc and with a number, it is over and settled.
-        if s.rev > records[i].rev && !(records[i].doc == nil && records[i].rev > 0) {
+        // Without a doc and with a number, it is over and settled. A restored backup can offer it again under a newer number:
+        // count the number, or the two would answer each other forever.
+        let settled = records[i].doc == nil && records[i].rev > 0
+        if settled && s.rev > records[i].rev { records[i].rev = s.rev }
+        if s.rev > records[i].rev && !settled {
             let moved = records[i].health != s.health
             records[i].rev = s.rev; records[i].health = s.health; records[i].touched = nowMs()
             records[i].queue.removeAll { $0.seq <= s.ack }

@@ -28,7 +28,13 @@ extension Coach {
 
         // Records only count against an earlier workout with the same exercise.
         if !isDeload {
-            let old = currentBests(before, library: library), mine = currentBests([cur], library: library)
+            // Records are kept per exercise, so the rest of the history can be left out.
+            let wanted = Set(ids)
+            let related = before.compactMap { s -> Session? in
+                var s = s; s.exercises.removeAll { !wanted.contains($0.exerciseId) }
+                return s.exercises.isEmpty ? nil : s
+            }
+            let old = currentBests(related, library: library), mine = currentBests([cur], library: library)
             for id in ids where !hurt.contains(id) {
                 guard let ex = lib[id] else { continue }
                 func pair(_ kind: PersonalRecord.Kind) -> (a: PersonalRecord, b: PersonalRecord)? {

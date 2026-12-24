@@ -298,7 +298,8 @@ public enum WorkoutImport {
     /// "1h 5m", "45m", "1:05:00" or plain seconds.
     static func durationSeconds(_ s: String) -> Int {
         if let v = number(s) { return min(172_800, max(0, clampedInt(v))) }
-        if s.contains(":") { return min(172_800, s.split(separator: ":").reduce(0) { $0 * 60 + (Int($1) ?? 0) }) }
+        // Capped at every step: a damaged file must not overflow.
+        if s.contains(":") { return s.split(separator: ":").reduce(0) { min(172_800, $0 * 60 + min(172_800, max(0, Int($1) ?? 0))) } }
         var total = 0, digits = 0
         for c in s.lowercased() {
             if let d = c.wholeNumberValue { digits = min(1_000_000, digits * 10 + d) }

@@ -148,7 +148,9 @@ struct ExerciseDetailView: View {
     }
 
     private func bests(_ exercise: Exercise) -> some View {
-        let records = Coach.currentBests(model.sessions, library: model.library).filter { $0.exerciseId == id }
+        // Only workouts with this exercise: this runs on every redraw, also when opened during a workout.
+        let mine = model.sessions.filter { s in s.exercises.contains { $0.exerciseId == id } }
+        let records = Coach.currentBests(mine, library: model.library).filter { $0.exerciseId == id }
         return Section("Your Best") {
             if records.isEmpty {
                 Text("Log a set and your best numbers show up here.").foregroundStyle(.secondary)
@@ -293,7 +295,7 @@ private struct ExerciseTrend: View {
     @Environment(\.plateAccent) private var accent
 
     private var estimated: [ExerciseTrendPoint] {
-        guard exercise.measure == .reps, exercise.loading != .bodyweight else { return [] }
+        guard Coach.hasOneRepMax(exercise) else { return [] }
         return points { set in
             guard set.weightKg > 0, let kg = Coach.e1rm(weightKg: set.weightKg, reps: set.reps) else { return nil }
             return fromKg(kg, model.unit)

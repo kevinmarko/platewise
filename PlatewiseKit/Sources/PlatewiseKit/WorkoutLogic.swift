@@ -15,6 +15,9 @@ public enum WorkoutLogic {
     /// The exercise to do now; nil when everything is logged.
     public static func nextUp(_ s: Session) -> SessionExercise? {
         let list = s.exercises
+        // An exercise swapped away keeps its pain flag, and that flagged set is not waiting to be done.
+        let left = Set(list.compactMap(\.substitutedFrom))
+        func open(_ e: SessionExercise) -> Bool { e.sets.contains { !$0.done && ($0.pain != true || !left.contains(e.exerciseId)) } }
         var at = -1, time: Millis = 0, warm = false
         for (i, e) in list.enumerated() { for x in e.sets where x.done && (x.completedAt ?? 0) >= time { time = x.completedAt ?? 0; at = i; warm = x.type == .warmup } }
         guard at >= 0 else { return list.first(where: open) }
@@ -53,9 +56,11 @@ public enum WorkoutLogic {
         var sets = 0, kg = 0.0
         for e in s.exercises {
             let info = exercise(e.exerciseId)
+            // A number on an assisted machine or a band is not weight moved.
+            let lifted = info.map { $0.measure != .seconds && !Coach.isAssisted($0) && !Coach.isBand($0) } ?? true
             for x in e.sets where x.done && x.type != .warmup {
                 sets += 1
-                if info?.measure != .seconds { kg += x.weightKg * Double(x.reps) * (info?.loading == .perHand ? 2 : 1) }
+                if lifted { kg += x.weightKg * Double(x.reps) * (info?.loading == .perHand ? 2 : 1) }
             }
         }
         return (sets, kg)

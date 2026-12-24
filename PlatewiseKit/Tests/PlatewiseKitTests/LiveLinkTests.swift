@@ -209,6 +209,14 @@ final class LiveLinkTests: XCTestCase {
             p.phone.model.deleteFinished(id); p.relaunch(.watch); p.connect(); p.run(); XCTAssertEqual(p.phone.model.sessions, [])
         }
     } }
+    func testARestoredBackupDoesNotStartAnEndlessExchange() { run {
+        for owner in [LiveDevice.phone, .watch] {
+            let p = Pair(); p.start(owner); p.log(owner); p.run()
+            let backup = try! p.side(owner).model.exportBackup()
+            p.side(owner).model.finishWorkout(); p.run()
+            _ = try! p.side(owner).model.importBackup(backup); p.side(owner).link.localChange(); p.run()
+        }
+    } }
     func testCustomExerciseTravels() { run {
         let p = Pair(); p.start(); p.phone.model.saveCustomExercise(Exercise(id: "mine", name: "Mine", pattern: .core, primary: [.core], equipment: [.bodyweight], loading: .bodyweight, compound: false))
         p.phone.model.addToWorkout([p.phone.model.exercise("mine")!]); p.run(); XCTAssertEqual(p.watch.model.name("mine"), "Mine")

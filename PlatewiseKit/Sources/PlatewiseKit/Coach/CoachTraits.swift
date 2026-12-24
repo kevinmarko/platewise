@@ -25,6 +25,8 @@ extension Coach {
     /// Assisted machines run backwards: more weight on the stack makes the exercise easier.
     static func isAssisted(_ ex: Exercise) -> Bool { ex.loading == .stack && NameText(ex.name).has("assisted", start: true, end: true) }
     /// Bands are tagged bodyweight: a band has no number on it, so load is never prescribed or compared.
+    /// Whether an estimated 1-rep max says anything: not for holds, cardio, bodyweight or assisted work.
+    public static func hasOneRepMax(_ ex: Exercise) -> Bool { ex.measure == .reps && ex.loading != .bodyweight && !ex.isCardio && !isAssisted(ex) }
     static func isBand(_ ex: Exercise) -> Bool { ex.loading == .bodyweight && ex.equipment.contains(.band) }
     static func isKettlebell(_ ex: Exercise) -> Bool { ex.loading != .bodyweight && ex.equipment.contains(.kettlebell) }
     /// EZ and trap bars (tagged barbell + machine) and landmine setups do not weigh what the straight bar weighs.

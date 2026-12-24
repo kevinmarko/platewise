@@ -63,7 +63,7 @@ final class PhoneServices {
         live.onHeart = { [weak self] _, bpm in self?.heart(bpm) }
         live.onRemote = { [weak self] event in
             // The Watch stops sending its own copy.
-            if case .finished(let s) = event, s.source == "watch" { self?.watch.confirm(s.id) }
+            if case .finished(let s) = event, s.source == "watch", self?.model.persist(s.id) == true { self?.watch.confirm(s.id) }
         }
         live.start()
         watch.onApplied = { [weak self] at in self?.lastWatchSync = at }
@@ -159,7 +159,7 @@ final class PhoneServices {
         if let wipedAt, s.startedAt <= wipedAt { return true }
         // False when it was already here, which is fine. If it is still in progress here, the live link finishes it first and the Watch sends it again.
         if model.receive(s), let stored = model.session(s.id) { finished(stored) }
-        return model.session(s.id) != nil && model.saveError == nil
+        return model.persist(s.id)
     }
     private func readHealth() {
         let now = healthSaver.state(on: model.profile?.saveToHealth == true)

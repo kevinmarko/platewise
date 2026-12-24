@@ -17,6 +17,8 @@ public struct ExerciseNumbers: Hashable, Sendable {
     /// Cardio: metres, and the seconds of the sets that have a distance.
     public var meters: Double = 0
     public var secondsWithDistance: Int = 0
+    /// The metres of the sets that also have a time, so pace is not flattered by distance alone.
+    public var pacedMeters: Double = 0
 }
 
 /// One exercise of a workout next to the previous time it was done.
@@ -93,10 +95,10 @@ public struct ExerciseComparison: Identifiable, Hashable, Sendable {
             let old = before.flatMap { $0.meters > 0 ? Cardio.fromMeters($0.meters, u) : nil }
             out.append(Row(label: "Distance", value: "\(numText(value)) \(u.rawValue)", change: old.map { change(value - $0) { "\(numText($0)) \(u.rawValue)" } }))
         }
-        if let pace = Cardio.paceText(seconds: now.secondsWithDistance, meters: now.meters, ex, unit) {
+        if let pace = Cardio.paceText(seconds: now.secondsWithDistance, meters: now.pacedMeters, ex, unit) {
             var change: String?
-            if let before, let old = Cardio.paceText(seconds: before.secondsWithDistance, meters: before.meters, ex, unit) {
-                let faster = now.meters / Double(now.secondsWithDistance) > before.meters / Double(before.secondsWithDistance)
+            if let before, let old = Cardio.paceText(seconds: before.secondsWithDistance, meters: before.pacedMeters, ex, unit) {
+                let faster = now.pacedMeters / Double(now.secondsWithDistance) > before.pacedMeters / Double(before.secondsWithDistance)
                 change = old == pace ? "same" : faster ? "faster" : "slower"
             }
             out.append(Row(label: [.bike].contains(Cardio.kind(ex)) ? "Average speed" : "Average pace", value: pace, change: change))
@@ -124,7 +126,8 @@ public enum SessionComparison {
         let far = sets.filter { ($0.distanceM ?? 0) > 0 }
         return ExerciseNumbers(sets: sets.count, reps: sets.reduce(0) { $0 + $1.reps }, longest: sets.map(\.reps).max() ?? 0,
                                weightKg: (assisted ? weights.min() : weights.max()) ?? 0, volumeKg: volume,
-                               meters: far.reduce(0) { $0 + ($1.distanceM ?? 0) }, secondsWithDistance: far.reduce(0) { $0 + ($1.reps) })
+                               meters: far.reduce(0) { $0 + ($1.distanceM ?? 0) }, secondsWithDistance: far.reduce(0) { $0 + ($1.reps) },
+                               pacedMeters: far.filter { $0.reps > 0 }.reduce(0) { $0 + ($1.distanceM ?? 0) })
     }
 
     /// Each exercise of `session` against the latest finished workout that started before it and has working sets of that exercise.
