@@ -30,6 +30,8 @@ final class WatchServices {
     @ObservationIgnored private let buzzer = RestBuzzer()
     @ObservationIgnored private let link = PhoneLink()
     @ObservationIgnored private let partner: LiveLink
+    @ObservationIgnored private let zones: HeartZoneRecorder
+    @ObservationIgnored private var heartTimeout: Task<Void, Never>?
     /// The app is on screen, also with the wrist down.
     @ObservationIgnored private var front = false
     /// The iPhone opened this app for a workout that has yet to arrive.
@@ -62,6 +64,7 @@ final class WatchServices {
         let model = Self.makeModel()
         self.model = model
         partner = LiveLink(model: model, me: .watch)
+        zones = HeartZoneRecorder(model: model)
         joined = UserDefaults.standard.string(forKey: "joined")
         logged = Self.done(model.active)
         let known = Set(model.sessions.map(\.id) + [model.active?.id].compactMap { $0 })
@@ -73,13 +76,14 @@ final class WatchServices {
         guard !started else { return }
         started = true
         model.onWorkoutChange = { [weak self] _, _ in self?.changed() }
-        live.onHeartRate = { [weak self] in self?.heartRate = $0; self?.partner.sendHeart($0) }
+        live.onHeartRate = { [weak self] bpm, at in self?.heart(bpm, at) }
+        live.onPaused = { [weak self] in self?.zones.pause() }
         live.onPulse = { [weak self] in self?.buzzer.check() }
         live.onRunning = { [weak self] on in if on { self?.claim() }; self?.scheduleNote() }
         live.maySave = { [weak self] in self?.partner.mayKeepHealth($0) ?? false }
         live.onSaved = { [weak self] id, saved in self?.partner.healthResult(id, saved: saved) }
         live.onRecovered = { [weak self] in self?.settleHealth() }
-        live.onLost = { [weak self] in self?.healthLost = true; self?.heartRate = nil; self?.scheduleNote() }
+        live.onLost = { [weak self] in self?.healthLost = true; self?.heartRate = nil; self?.zones.pause(); self?.scheduleNote() }
         buzzer.onChange = { [weak self] in self?.resting = $0 }
         link.onActivated = { [weak self] in self?.connected() }
         link.onPayload = { [weak self] in self?.arrived($0) }
@@ -143,6 +147,18 @@ final class WatchServices {
     private func scheduleNote() {
         guard let s = model.active, s.id == joined || s.source == "watch", let entry = WorkoutLogic.nextUp(s), let set = WorkoutLogic.currentSet(entry) else { buzzer.scheduleNote(needed: false, body: ""); return }
         buzzer.scheduleNote(needed: !live.running && !live.busy, body: "\(model.name(entry.exerciseId)), \(setText(set, model.exercise(entry.exerciseId), model.unit))")
+    }
+
+    private func heart(_ bpm: Int, _ at: Date) {
+        zones.add(bpm, at: at)
+        partner.sendHeart(bpm)
+        heartRate = bpm
+        // An old number would pass for a live one.
+        heartTimeout?.cancel()
+        heartTimeout = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(60))
+            if !Task.isCancelled { self?.heartRate = nil }
+        }
     }
 
     // MARK: Workout
@@ -274,6 +290,7 @@ final class WatchServices {
         let before = model.active?.id
         try? FileManager.default.removeItem(at: inbox)
         model.wipe(from: at)
+        zones.wipe(from: at)
         if let before, model.active?.id != before { live.discard() }
         if model.active == nil { left() }
         summary = nil

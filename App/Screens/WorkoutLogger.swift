@@ -62,15 +62,17 @@ struct WorkoutToast: Identifiable {
 /// Under the clock: heart rate from the Watch, or a watch symbol while there is none.
 private struct WorkoutWatchStatus: View {
     @Environment(PhoneServices.self) private var services
+    @Environment(AppModel.self) private var model
     var body: some View {
         if services.watchFollowing {
             if let bpm = services.liveHeartRate {
                 HStack(spacing: 3) {
                     Image(systemName: "heart.fill").foregroundStyle(.red)
                     Text("\(bpm)").monospacedDigit()
+                    HeartZoneNow(bpm: bpm).padding(.leading, 3)
                 }
                 .accessibilityElement(children: .ignore)
-                .accessibilityLabel("Heart rate \(bpm)")
+                .accessibilityLabel(heartRateSpoken(bpm, max: model.profile?.maxHeartRate))
             } else {
                 Image(systemName: "applewatch").accessibilityLabel("Also on your Apple Watch")
             }

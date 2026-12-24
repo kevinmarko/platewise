@@ -164,6 +164,8 @@ public struct Session: Codable, Identifiable, Hashable, Sendable {
     public var review: [ReviewNote]?
     /// "watch" when started there, nil on the iPhone. The device that starts a workout owns it (see LiveLink). Not in web backups.
     public var source: String?
+    /// Counted by the Watch; nil without readings. Not in web backups.
+    public var heartZones: HeartZoneTime?
     public init(id: String = uid(), name: String, routineId: String? = nil, dayId: String? = nil, startedAt: Millis = nowMs(), endedAt: Millis? = nil, isDeload: Bool? = nil, exercises: [SessionExercise] = [], note: String? = nil, fatigue: Int? = nil, review: [ReviewNote]? = nil, source: String? = nil) {
         self.id = id; self.name = name; self.routineId = routineId; self.dayId = dayId; self.startedAt = startedAt; self.endedAt = endedAt; self.isDeload = isDeload; self.exercises = exercises; self.note = note; self.fatigue = fatigue; self.review = review; self.source = source
     }
@@ -222,6 +224,8 @@ public struct Profile: Codable, Hashable, Sendable {
     public var saveToHealth: Bool?
     /// Open the Watch app when a workout starts on the iPhone. Missing means off.
     public var openWatchApp: Bool?
+    /// Missing means heart rate zones are off.
+    public var heartMax: HeartMax?
     public init() {}
 }
 public struct BodyMetric: Codable, Identifiable, Hashable, Sendable {

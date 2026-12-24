@@ -50,6 +50,9 @@ public final class AppModel {
     /// Everything was deleted. Called before the other hooks.
     @ObservationIgnored public var onWipe: (() -> Void)?
 
+    /// Watch only: the time in heart rate zones of a workout that is over. Set by HeartZoneRecorder.
+    @ObservationIgnored var heartZones: ((Session) -> HeartZoneTime?)?
+
     /// source is "watch" on the Watch and nil on the iPhone.
     public init(storage: Storage = .standard(), source: String? = nil) {
         self.storage = storage; self.source = source
@@ -198,6 +201,7 @@ public final class AppModel {
         let now = nowMs()
         s.endedAt = max(now, s.startedAt); s.fatigue = fatigue
         let text = note.trimmingCharacters(in: .whitespacesAndNewlines); s.note = text.isEmpty ? nil : text
+        s.heartZones = heartZones?(s)
         s.review = Coach.reviewSession(s, previous: sessions, library: library, profile: p, now: now)
         active = nil; setRest(nil); insert(s)
         onWorkoutChange?(nil, nil); onFinish?(s); onDataChange?()
@@ -396,6 +400,7 @@ public final class AppModel {
     }
     /// iPhone side: adds a workout finished on the Watch. Safe to call twice; the iPhone's copy wins. True if it was new.
     @discardableResult public func receive(_ s: Session) -> Bool {
+        if let mine = session(s.id), mine.heartZones == nil, let z = s.heartZones { liveZones(s.id, z) }
         guard s.endedAt != nil, session(s.id) == nil, active?.id != s.id else { return false }
         var s = s
         if s.review == nil, let p = profile { s.review = Coach.reviewSession(s, previous: sessions.filter { $0.startedAt < s.startedAt }, library: library, profile: p, now: s.endedAt ?? nowMs()) }
@@ -419,6 +424,11 @@ public final class AppModel {
         if active?.id == s.id { active = nil; setRest(nil); onWorkoutChange?(nil, nil) }
         if old == nil { onFinish?(s) }
         onDataChange?()
+    }
+    /// Adds the time in zones to a finished workout and leaves the rest of it alone.
+    func liveZones(_ id: String, _ z: HeartZoneTime) {
+        guard let i = sessions.firstIndex(where: { $0.id == id }), sessions[i].heartZones != z else { return }
+        sessions[i].heartZones = z; write(sessions[i], to: storage.sessionURL(id)); onDataChange?()
     }
     func liveDrop(_ id: String) { if active?.id == id { discardWorkout() } }
     /// Custom exercises made on the other device during the workout.

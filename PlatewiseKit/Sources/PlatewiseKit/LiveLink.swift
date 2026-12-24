@@ -22,6 +22,9 @@ import Foundation
 // 10. Apple Health: exactly one device holds the right to save (`health`). The Watch has it for workouts started there and must ask for it, while the
 //     workout is open, for workouts started on the iPhone. If it could not save, it gives the right back and the iPhone saves without heart rate.
 //     The iPhone never saves while the Watch has the right. So an entry can come late or, at worst, be missing, but not twice.
+// 11. Time in heart rate zones: only the Watch counts it, whoever owns the workout, and only once the workout is over. Its latest result replaces an earlier one
+//     (the end may have moved); no result never replaces one. A Watch that follows sends it with a second `finish`, which changes nothing else.
+// New things travel as optional fields of messages that exist already. A new kind of command would make an older app refuse the whole message.
 // An app version without this feature ignores the messages, and both devices then work separately as before.
 
 public enum LiveDevice: String, Codable, Sendable { case phone, watch }
@@ -51,7 +54,7 @@ enum LiveOp: Codable, Equatable, Sendable {
     case removeEntry(id: String, seen: [String])
     case order([String])
     case rest(RestState?, at: Millis)
-    case finish(endedAt: Millis, fatigue: Int?, note: String?)
+    case finish(endedAt: Millis, fatigue: Int?, note: String?, zones: HeartZoneTime? = nil)
     case discard(seen: [String])
     case health(HealthKeeper)
 }
@@ -168,17 +171,19 @@ enum LiveMerge {
             for i in d.session.exercises.indices where ids.contains(d.session.exercises[i].id) && !known.isEmpty { d.session.exercises[i] = known.removeFirst() }
         case .rest(let r, let at):
             if at >= d.restAt { d.rest = r; d.restAt = at }
-        case .finish(let endedAt, let fatigue, let note):
+        case .finish(let endedAt, let fatigue, let note, let zones):
             if d.session.endedAt == nil { d.session.endedAt = max(endedAt, d.session.startedAt) }
             if d.session.fatigue == nil { d.session.fatigue = fatigue }
             if d.session.note == nil { d.session.note = note }
+            if let zones, !zones.isEmpty { d.session.heartZones = zones }
         case .discard(let seen):
             if d.session.endedAt == nil && d.done.isSubset(of: seen) { d.discarded = true; d.rest = nil }
         case .health: break // see LiveLink
         }
         if let end = d.session.endedAt {
             d.rest = nil
-            guard d.session != was else { return }
+            var before = was; before.heartZones = d.session.heartZones
+            guard d.session != before else { return }
             d.session.exercises = d.session.exercises.compactMap { e in var e = e; e.sets = e.sets.filter { $0.done || $0.pain == true }; return e.sets.isEmpty ? nil : e }
             d.session.endedAt = max(end, d.session.exercises.flatMap(\.sets).compactMap(\.completedAt).max() ?? end)
             d.session.review = nil // AppModel writes it again
@@ -204,6 +209,8 @@ struct LiveRecord: Codable, Sendable {
     /// Follower: commands the owner has not confirmed.
     var queue: [LiveCommand] = []
     var nextSeq = 1
+    /// Following Watch: the time in zones it last sent. An older iPhone app never shows it back, so this keeps it from being sent forever.
+    var zonesSent: HeartZoneTime?
     var touched: Millis
     var closed: Bool { doc?.closed ?? true }
 
@@ -416,7 +423,8 @@ public enum LiveEvent: Sendable {
             if mine { records[i].rev += 1 } else {
                 // Normally nothing: every log was noted when it happened.
                 for op in LiveMerge.diff(d.session, s) { switch op { case .log, .edit: records[i].add(op); default: break } }
-                records[i].add(.finish(endedAt: s.endedAt ?? now, fatigue: s.fatigue, note: s.note))
+                records[i].add(.finish(endedAt: s.endedAt ?? now, fatigue: s.fatigue, note: s.note, zones: s.heartZones))
+                records[i].zonesSent = s.heartZones
             }
             d.session = s
         } else {
@@ -439,6 +447,7 @@ public enum LiveEvent: Sendable {
                 let last = d.session.exercises.flatMap(\.sets).compactMap(\.completedAt).max() ?? d.session.startedAt
                 LiveMerge.apply([.finish(endedAt: last, fatigue: nil, note: nil)], to: &d)
             }
+            if d.session.endedAt != nil { addZones(i, &d) }
             records[i].doc = d
             if d.session.endedAt != nil {
                 records[i].shown = false
@@ -462,9 +471,21 @@ public enum LiveEvent: Sendable {
         save()
         if let event { onRemote(event) }
     }
+    /// Rule 11. Runs before the answer goes out, so the other side cannot settle without it.
+    private func addZones(_ i: Int, _ d: inout LiveDoc) {
+        guard me == .watch, let z = model.heartZones?(d.session), z != d.session.heartZones else { return }
+        d.session.heartZones = z
+        if records[i].owner != me, records[i].zonesSent != z, let end = d.session.endedAt {
+            records[i].add(.finish(endedAt: end, fatigue: nil, note: nil, zones: z)); records[i].zonesSent = z
+        }
+    }
     /// Already finished here. If it was edited or deleted in the history since, only sets that were never seen here are added.
     private func finishAgain(_ i: Int, _ old: LiveDoc, _ s: Session, _ exercises: [Exercise]) {
-        func plain(_ s: Session) -> Session { var s = s; s.review = nil; return s }
+        func plain(_ s: Session) -> Session { var s = s; s.review = nil; s.heartZones = nil; return s }
+        // On their own, so that neither an edit in the history nor an older app on the other side loses them.
+        if let z = s.heartZones { model.liveZones(s.id, z) }
+        var s = s
+        if s.heartZones == nil { s.heartZones = model.session(s.id)?.heartZones }
         let mine = model.session(s.id)
         if let mine, plain(mine) == plain(old.session) {
             if plain(mine) != plain(s) { model.liveFinish(s, exercises: exercises) }

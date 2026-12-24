@@ -95,6 +95,7 @@ open class HKStatistics: NSObject, @unchecked Sendable {
     open func minimumQuantity() -> HKQuantity? { fatalError() }
     open func maximumQuantity() -> HKQuantity? { fatalError() }
     open func mostRecentQuantity() -> HKQuantity? { fatalError() }
+    open func mostRecentQuantityDateInterval() -> DateInterval? { fatalError() }
 }
 
 public struct HKQueryOptions: OptionSet, Sendable { public var rawValue: UInt; public init(rawValue: UInt) { fatalError() }; public static var strictStartDate: Self { fatalError() }; public static var strictEndDate: Self { fatalError() } }

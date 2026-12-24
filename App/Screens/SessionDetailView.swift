@@ -46,6 +46,7 @@ struct SessionDetailView: View {
             } else {
                 recordSection
                 reviewSection(session)
+                HeartZonesSection(time: session.heartZones)
             }
             ForEach(session.exercises) { entry in exercise(entry) }
             if editing { editNotes(session) } else { readNotes(session) }

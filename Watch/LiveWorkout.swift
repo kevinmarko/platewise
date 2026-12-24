@@ -5,7 +5,9 @@ import HealthKit
 /// Everything here may fail or be refused without affecting logging.
 @MainActor
 final class LiveWorkout: NSObject {
-    var onHeartRate: (Int) -> Void = { _ in }
+    /// With the time it was measured.
+    var onHeartRate: (Int, Date) -> Void = { _, _ in }
+    var onPaused: () -> Void = {}
     /// Called with every batch of samples, every few seconds.
     var onPulse: () -> Void = {}
     var onRunning: (Bool) -> Void = { _ in }
@@ -145,6 +147,7 @@ final class LiveWorkout: NSObject {
         guard s === session else { return }
         switch state {
         case .running: running = true
+        case .paused: onPaused()
         case .stopped: save(date)
         case .ended:
             // Not by us: finish() and discard() let go of the session first. Keep the part that was measured.
@@ -168,12 +171,15 @@ extension LiveWorkout: HKLiveWorkoutBuilderDelegate {
     nonisolated func workoutBuilder(_ workoutBuilder: HKLiveWorkoutBuilder, didCollectDataOf collectedTypes: Set<HKSampleType>) {
         let type = HKQuantityType(.heartRate)
         var bpm: Int?
-        if collectedTypes.contains(type), let q = workoutBuilder.statistics(for: type)?.mostRecentQuantity() {
+        var measured = Date()
+        if collectedTypes.contains(type), let s = workoutBuilder.statistics(for: type), let q = s.mostRecentQuantity() {
+            // Readings can arrive late, several at a time.
+            measured = s.mostRecentQuantityDateInterval()?.end ?? measured
             bpm = Int(q.doubleValue(for: HKUnit.count().unitDivided(by: .minute())).rounded())
         }
-        let beats = bpm
+        let beats = bpm, at = measured
         Task { @MainActor in
-            if let beats { self.onHeartRate(beats) }
+            if let beats { self.onHeartRate(beats, at) }
             self.onPulse()
         }
     }
