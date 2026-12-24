@@ -20,6 +20,8 @@ final class PhoneServices {
 
     /// Training day notifications. Kept in step with the settings from here.
     let reminders: TrainingReminders
+    /// Other apps' workouts from Apple Health, for History.
+    let healthWorkouts: HealthWorkouts
 
     @ObservationIgnored private let model: AppModel
     @ObservationIgnored private let healthSaver = HealthSaver()
@@ -37,6 +39,7 @@ final class PhoneServices {
     init(model: AppModel) {
         self.model = model
         reminders = TrainingReminders(model: model)
+        healthWorkouts = HealthWorkouts(model: model)
         live = LiveLink(model: model, me: .phone)
         lastActive = model.active?.id
         model.onWorkoutChange = { [weak self] _, _ in self?.workoutChanged() }
