@@ -34,7 +34,7 @@ final class CardioTests: XCTestCase {
         // What an older version knows: the same fields without the two new ones, and only these measures.
         struct OldSet: Decodable { let id: String, type: String, weightKg: Double, reps: Int, done: Bool }
         enum OldMeasure: String, Decodable { case reps, seconds }
-        struct OldExercise: Decodable { let id: String, name: String, pattern: Pattern, loading: Loading, measure: OldMeasure, primary: [Muscle] }
+        struct OldExercise: Decodable { let id: String, name: String, pattern: PlatewiseKit.Pattern, loading: Loading, measure: OldMeasure, primary: [Muscle] }
         let set = try JSONDecoder().decode(OldSet.self, from: JSONEncoder().encode(done(1800, 5000)))
         XCTAssertEqual(set.reps, 1800); XCTAssertEqual(set.weightKg, 0)
         let oldCustom = try JSONDecoder().decode(OldExercise.self, from: JSONEncoder().encode(custom))
