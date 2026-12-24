@@ -100,7 +100,7 @@ struct WorkoutBand<Options: View>: View {
     @ViewBuilder private var loadContent: some View {
         Text(weight).font(.plate(.largeTitle)).monospacedDigit().fixedSize()
         if bar > 0, let profile = model.profile {
-            BarbellView(weightKg: current.weightKg, barKg: profile.barKg, unit: model.unit, smallestPlateKg: profile.smallestPlateKg, height: 72)
+            BarbellView(weightKg: current.weightKg, barKg: profile.barKg, unit: model.unit, smallestPlateKg: profile.smallestPlateKg, owned: profile.ownedPlates, height: 72)
                 .frame(minWidth: 150)
         }
         if current.exercise?.loading == .perHand { Text("in each hand").font(.headline) }

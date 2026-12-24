@@ -20,6 +20,8 @@ extension Coach {
         /// Every prescribed rep was done at the prescribed weight.
         var met: Bool
         var changedWeight: Bool
+        /// Prescription.heldBackKg, unless you lifted more than it suggested.
+        var heldBack: Double?
     }
     static func isWork(_ s: SetLog) -> Bool { s.done && s.reps > 0 && (s.type == .working || s.type == .failure) }
     /// Newest first.
@@ -51,7 +53,8 @@ extension Coach {
                 atBase: sets.filter { same($0.weightKg, kg) }, atLeast: sets.filter { $0.weightKg > kg - 0.05 },
                 planned: target != nil ? (!asked.isEmpty && ses.count == 1 ? min(inPlan, asked.count) : inPlan) : all.filter { $0.type == .working || $0.type == .failure }.count,
                 guess: rx?.decision == .start, met: met,
-                changedWeight: !same(sorted.first ?? 0, sorted.last ?? 0)))
+                changedWeight: !same(sorted.first ?? 0, sorted.last ?? 0),
+                heldBack: kg <= (rx?.weightKg ?? 0) + 0.05 ? rx?.heldBackKg : nil))
         }
         return out
     }

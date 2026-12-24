@@ -101,6 +101,7 @@ struct TodayView: View {
         return VStack(alignment: .leading, spacing: 12) {
             Text(title).font(.plate(.title)).accessibilityAddTraits(.isHeader)
             if let subtitle { Text(subtitle).font(.subheadline).foregroundStyle(.secondary) }
+            if model.active == nil { TodayPlacePicker() }
             firstLift(list)
             startButton
             WarmUpButton(day: day)
@@ -120,7 +121,7 @@ struct TodayView: View {
         let lift = loadedLift(list)
         if let item = lift ?? list.first {
             if lift != nil, let kg = item.prescription?.weightKg, let p = model.profile {
-                BarbellView(weightKg: kg, barKg: p.barKg, unit: p.unit, smallestPlateKg: p.smallestPlateKg)
+                BarbellView(weightKg: kg, barKg: p.barKg, unit: p.unit, smallestPlateKg: p.smallestPlateKg, owned: p.ownedPlates)
             } else {
                 Text(bigNumbers(item)).font(.plate(.largeTitle)).monospacedDigit().accessibilityHidden(true)
             }

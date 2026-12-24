@@ -7,6 +7,7 @@ struct SettingsView: View {
         Form {
             Group {
                 SettingsWeights()
+                SettingsPlaces()
                 SettingsTraining()
                 SettingsWorkouts()
                 SettingsHealthApp()
@@ -37,29 +38,6 @@ extension AppModel {
 private struct SettingsWeights: View {
     @Environment(AppModel.self) private var model
 
-    private var unit: WeightUnit { model.unit }
-    private var plates: [Double] {
-        plateSizes(unit).filter { $0 <= (unit == .lb ? 10 : 5) }.reversed()
-    }
-    /// The matching choice, or 0 when the saved plate is none of them.
-    private var plate: Double {
-        let saved = fromKg(model.profile?.smallestPlateKg ?? 0, unit)
-        return plates.first { abs($0 - saved) < 0.03 } ?? 0
-    }
-    private var plateChoice: Binding<Double> {
-        Binding(get: { plate }, set: { (v: Double) in
-            guard v > 0 else { return }
-            let kg = toKg(v, unit)
-            model.updateProfile { $0.smallestPlateKg = kg }
-        })
-    }
-    private var bar: Binding<Double> {
-        Binding(get: { fromKg(model.profile?.barKg ?? 0, unit) }, set: { (v: Double) in
-            let kg = toKg(v, unit)
-            model.updateProfile { $0.barKg = kg }
-        })
-    }
-
     var body: some View {
         Section("Weights") {
             Picker("Units", selection: model.setting(\.unit, .lb)) {
@@ -67,14 +45,6 @@ private struct SettingsWeights: View {
                 Text("kg").tag(WeightUnit.kg)
             }
             .pickerStyle(.segmented)
-            NumberStepper(label: "Bar weight (\(unit.rawValue))", value: bar, step: unit == .lb ? 5 : 2.5, range: 0...200)
-                .id(unit)
-            Picker("Smallest plate you have", selection: plateChoice) {
-                if plate == 0 {
-                    Text(weightText(model.profile?.smallestPlateKg ?? 0, unit)).tag(0.0)
-                }
-                ForEach(plates, id: \.self) { (v: Double) in Text("\(numText(v)) \(unit.rawValue)").tag(v) }
-            }
         }
     }
 }
@@ -94,13 +64,6 @@ private struct SettingsTraining: View {
                 ForEach([2, 3, 4, 5, 6], id: \.self) { (n: Int) in Text("\(n)").tag(n) }
             }
             TrainingDaysLink()
-        }
-        Section {
-            EquipmentPicker(equipment: model.setting(\.equipment, []))
-        } header: {
-            Text("Equipment")
-        } footer: {
-            Text("The exercise picker shows what you can do with these.")
         }
         Section("Look") {
             Picker("Appearance", selection: $appearance) {
