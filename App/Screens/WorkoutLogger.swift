@@ -206,7 +206,12 @@ struct WorkoutLogger: View {
             // Also on arrival, so a workout picked up again shows where it was.
             .onAppear { if roomy, let id = c.set?.id { proxy.scrollTo(id) } }
             .onChange(of: c.set?.id) { _, id in
-                if roomy, let id { proxy.scrollTo(id) }
+                guard roomy, let id else { return }
+                // The rest timer and Undo appear now and cover the bottom of the list. Scroll once they are in.
+                Task { @MainActor in
+                    try? await Task.sleep(for: .milliseconds(250))
+                    withAnimation { proxy.scrollTo(id, anchor: .center) }
+                }
             }
         }
     }
