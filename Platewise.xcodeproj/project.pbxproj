@@ -100,6 +100,7 @@
 		5DF5F4522CA89B4004F9D5F8 /* WorkoutShare.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3C7768273D2CEB334A1F6F8E /* WorkoutShare.swift */; };
 		FF6B75F43AC1A1BB39A4BB79 /* TrainingReminders.swift in Sources */ = {isa = PBXBuildFile; fileRef = A908611D6A8561509861092E /* TrainingReminders.swift */; };
 		7F6A039D9BA835CAD104EE94 /* HeartZoneNow.swift in Sources */ = {isa = PBXBuildFile; fileRef = 84BF68D348C6F8646D0B2EDE /* HeartZoneNow.swift */; };
+		155DC4F119EFEE440DD80721 /* WorkoutIdeasView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 44701604ADA4DB7B9A93C308 /* WorkoutIdeasView.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -249,6 +250,7 @@
 		3C7768273D2CEB334A1F6F8E /* WorkoutShare.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkoutShare.swift; sourceTree = "<group>"; };
 		A908611D6A8561509861092E /* TrainingReminders.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TrainingReminders.swift; sourceTree = "<group>"; };
 		84BF68D348C6F8646D0B2EDE /* HeartZoneNow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HeartZoneNow.swift; sourceTree = "<group>"; };
+		44701604ADA4DB7B9A93C308 /* WorkoutIdeasView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkoutIdeasView.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -354,6 +356,7 @@
 				1D090D5A03B7A53AF8061A65 /* SettingsHeartZones.swift */,
 				95419586C10FEF44B7EED824 /* RecoveryView.swift */,
 				7DEE53D776202C73D51043D7 /* HeartZoneViews.swift */,
+				44701604ADA4DB7B9A93C308 /* WorkoutIdeasView.swift */,
 				5338EF137C1AD687CBDCC587 /* DescribeRoutine.swift */,
 				A20CEE97A166773D6ECBB6F7 /* ExerciseDetailView.swift */,
 				A8150AC873C3A1ED412A01C3 /* ExercisePicker.swift */,
@@ -651,6 +654,7 @@
 				3EC11BBF2C258E0408DC2169 /* SettingsHeartZones.swift in Sources */,
 				64CEBE434975D492B063AFCA /* RecoveryView.swift in Sources */,
 				CF063BDADFD5CADCCAE15C98 /* HeartZoneViews.swift in Sources */,
+				155DC4F119EFEE440DD80721 /* WorkoutIdeasView.swift in Sources */,
 				5CEE6B4D17DA3514167FF1E6 /* DescribeRoutine.swift in Sources */,
 				7C7F9F5E1171563248AC2BC9 /* ExerciseArt.swift in Sources */,
 				D1C9DE04D82B79FC7C312AC4 /* ExerciseDetailView.swift in Sources */,
