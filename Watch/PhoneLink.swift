@@ -6,7 +6,8 @@ import WatchConnectivity
 @MainActor
 final class PhoneLink: NSObject {
     var onActivated: () -> Void = {}
-    var onPayload: (Data) -> Void = { _ in }
+    /// `stored` is true for the copy the system kept from earlier, read again at launch.
+    var onPayload: (_ data: Data, _ stored: Bool) -> Void = { _, _ in }
     var onReceived: (String) -> Void = { _ in }
     /// Everything was deleted on the iPhone at this time. Always called before a newer payload.
     var onWipe: (Double) -> Void = { _ in }
@@ -40,14 +41,14 @@ final class PhoneLink: NSObject {
     func sendLive(_ m: LiveMessage, _ how: LiveDelivery) { if ready { WatchWire.send(m, how) { [weak self] in self?.onLiveFailed() } } }
     private func take(wipe: Double?, _ data: Data?) {
         if let wipe { onWipe(wipe) }
-        if let data { onPayload(data) }
+        if let data { onPayload(data, false) }
     }
     private func activated() {
         guard ready else { return }
         // Something may have arrived while the app was not running.
         let context = WCSession.default.receivedApplicationContext
         if let at = context[WatchWire.wipe] as? Double { onWipe(at) }
-        if let data = context[WatchWire.payload] as? Data { onPayload(data) }
+        if let data = context[WatchWire.payload] as? Data { onPayload(data, true) }
         onActivated()
     }
 }

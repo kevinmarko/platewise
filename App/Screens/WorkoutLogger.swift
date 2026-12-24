@@ -146,7 +146,8 @@ struct WorkoutLogger: View {
         guard !new.isEmpty else { return }
         for id in new { memory.drafts[id] = nil }
         let here = session.exercises.first { $0.id == memory.exerciseId }
-        if let here, here.sets.contains(where: { new.contains($0.id) }) { memory.select(nil) }
+        // An open sheet or dialog is about this exercise; moving on now would point it at another one.
+        if let here, sheet == nil, !confirmRemove, here.sets.contains(where: { new.contains($0.id) }) { memory.select(nil) }
     }
 
     @ToolbarContentBuilder private var bar: some ToolbarContent {
@@ -200,7 +201,7 @@ struct WorkoutLogger: View {
             List {
                 Group {
                     WorkoutBand(current: c, number: number(c.entry), count: session.exercises.count,
-                                onLoad: { sheet = .plates }, onList: { sheet = .list },
+                                onLoad: { memory.select(c.entry.id, set: memory.setId); sheet = .plates }, onList: { sheet = .list },
                                 onHowTo: { memory.select(c.entry.id, set: memory.setId); sheet = .cues }) { menu(c) }
                     if !roomy {
                         WorkoutRestRow().listRowSeparator(.hidden)

@@ -11,7 +11,8 @@ public func weekStart(_ t: Millis, calendar: Calendar = .current) -> Millis {
     var c = calendar; c.firstWeekday = 2
     let start = c.startOfDay(for: t.date)
     let back = (c.component(.weekday, from: start) + 5) % 7
-    return (c.date(byAdding: .day, value: -back, to: start) ?? start).ms
+    // startOfDay again: where clocks skip midnight, counting back from such a day lands at 01:00.
+    return c.startOfDay(for: c.date(byAdding: .day, value: -back, to: start) ?? start).ms
 }
 /// 75 becomes "1:15"; hours appear when needed.
 public func clockText(_ seconds: Double) -> String {

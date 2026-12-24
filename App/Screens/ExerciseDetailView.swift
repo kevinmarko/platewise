@@ -293,7 +293,7 @@ private struct ExerciseTrend: View {
     @Environment(\.plateAccent) private var accent
 
     private var estimated: [ExerciseTrendPoint] {
-        guard exercise.measure == .reps, exercise.loading != .bodyweight else { return [] }
+        guard Coach.hasOneRepMax(exercise) else { return [] }
         return points { set in
             guard set.weightKg > 0, let kg = Coach.e1rm(weightKg: set.weightKg, reps: set.reps) else { return nil }
             return fromKg(kg, model.unit)

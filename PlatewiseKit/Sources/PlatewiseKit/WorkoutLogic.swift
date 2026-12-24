@@ -9,7 +9,8 @@ public enum WorkoutLogic {
         let last = ex.sets.lastIndex { $0.done } ?? -1
         return ex.sets.enumerated().first { $0.offset > last && !$0.element.done }?.element ?? ex.sets.first { !$0.done }
     }
-    static func open(_ ex: SessionExercise) -> Bool { ex.sets.contains { !$0.done } }
+    /// A set flagged for pain is not waiting to be done.
+    static func open(_ ex: SessionExercise) -> Bool { ex.sets.contains { !$0.done && $0.pain != true } }
     static func hard(_ ex: SessionExercise) -> Int { ex.sets.filter { $0.done && $0.type != .warmup }.count }
 
     /// The exercise to do now; nil when everything is logged.
@@ -53,9 +54,11 @@ public enum WorkoutLogic {
         var sets = 0, kg = 0.0
         for e in s.exercises {
             let info = exercise(e.exerciseId)
+            // A number on an assisted machine or a band is not weight moved.
+            let lifted = info.map { $0.measure != .seconds && !Coach.isAssisted($0) && !Coach.isBand($0) } ?? true
             for x in e.sets where x.done && x.type != .warmup {
                 sets += 1
-                if info?.measure != .seconds { kg += x.weightKg * Double(x.reps) * (info?.loading == .perHand ? 2 : 1) }
+                if lifted { kg += x.weightKg * Double(x.reps) * (info?.loading == .perHand ? 2 : 1) }
             }
         }
         return (sets, kg)

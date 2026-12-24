@@ -87,7 +87,7 @@ final class WatchServices {
         live.onLost = { [weak self] in self?.healthLost = true; self?.heartRate = nil; self?.zones.pause(); self?.scheduleNote() }
         buzzer.onChange = { [weak self] in self?.resting = $0 }
         link.onActivated = { [weak self] in self?.connected() }
-        link.onPayload = { [weak self] in self?.arrived($0) }
+        link.onPayload = { [weak self] in self?.arrived($0, stored: $1) }
         link.onReceived = { [weak self] in self?.confirmed($0) }
         link.onWipe = { [weak self] in self?.wipe($0) }
         link.onLive = { [weak self] in self?.partner.receive($0) }
@@ -202,8 +202,12 @@ final class WatchServices {
         guard let s = model.active else { return nil }
         return s.exercises.first { $0.id == shownEntry } ?? WorkoutLogic.nextUp(s) ?? s.exercises.last
     }
+    private var lastLog = Date.distantPast
     func log(_ entry: SessionExercise, _ set: SetLog, weightKg: Double, reps: Int, distanceM: Double? = nil) {
-        guard let step = model.logSet(entry.id, set.id, weightKg: weightKg, reps: reps, distanceM: distanceM) else { return }
+        // A double tap must not log two sets: between superset partners the next button appears in the same place at once.
+        guard Date().timeIntervalSince(lastLog) > 0.5,
+              let step = model.logSet(entry.id, set.id, weightKg: weightKg, reps: reps, distanceM: distanceM) else { return }
+        lastLog = Date()
         undoStep = .logged(step)
         shownEntry = nil
     }
@@ -310,7 +314,13 @@ final class WatchServices {
     private func sendUnsent() { for s in model.sessions where unsent.contains(s.id) { link.send(s) } }
     private func confirmed(_ id: String) { if unsent.remove(id) != nil { storeUnsent() } }
     private func storeUnsent() { defaults.set(Array(unsent), forKey: "unsent") }
-    private func arrived(_ data: Data) {
+    private func arrived(_ data: Data, stored: Bool) {
+        // The copy read back at launch can be weeks old when later data came as a file. It must not replace newer data.
+        if stored, model.profile != nil {
+            let waiting = (try? Data(contentsOf: inbox)).flatMap { WatchWire.unpack(WatchPayload.self, $0) }
+            let have = max(defaults.double(forKey: "appliedAt"), waiting?.sentAt ?? 0)
+            guard WatchWire.unpack(WatchPayload.self, data)?.replaces(dataSentAt: have, stored: true) == true else { return useInbox() }
+        }
         try? data.write(to: inbox, options: .atomic)
         useInbox()
     }
@@ -319,8 +329,7 @@ final class WatchServices {
         guard model.active == nil, let data = try? Data(contentsOf: inbox) else { return }
         if let p = WatchWire.unpack(WatchPayload.self, data), p.sentAt > defaults.double(forKey: "wipedAt") {
             // A file can arrive after newer data. A big step back means the iPhone's clock was changed.
-            let last = defaults.double(forKey: "appliedAt")
-            if p.sentAt > last || last - p.sentAt > dayMs || model.profile == nil {
+            if p.replaces(dataSentAt: defaults.double(forKey: "appliedAt"), stored: false) || model.profile == nil {
                 model.apply(p, unsent: unsent)
                 defaults.set(p.sentAt, forKey: "appliedAt")
                 link.confirm(p.sentAt)

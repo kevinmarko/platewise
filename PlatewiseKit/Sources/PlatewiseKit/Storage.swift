@@ -47,6 +47,10 @@ public struct WatchPayload: Codable, Sendable {
     public var customExercises: [Exercise]
     public var sessions: [Session]
     public var sentAt: Millis
+
+    /// Whether this is newer than the data in use, sent at `last`. Data read back at launch (`stored`) must really be newer;
+    /// data just delivered may also be far older, which means the iPhone's clock was set back.
+    public func replaces(dataSentAt last: Millis, stored: Bool) -> Bool { sentAt > last || (!stored && last - sentAt > dayMs) }
 }
 
 enum CSV {

@@ -38,9 +38,15 @@ extension AppModel {
 private struct SettingsWeights: View {
     @Environment(AppModel.self) private var model
 
+    /// Not a plain setting: the usual bar and plate differ between the units.
+    private var unit: Binding<WeightUnit> {
+        Binding(get: { model.profile?.unit ?? .lb },
+                set: { new in model.updateProfile { $0.setUnit(new) } })
+    }
+
     var body: some View {
         Section("Weights") {
-            Picker("Units", selection: model.setting(\.unit, .lb)) {
+            Picker("Units", selection: unit) {
                 Text("lb").tag(WeightUnit.lb)
                 Text("kg").tag(WeightUnit.kg)
             }
