@@ -19,8 +19,8 @@ final class ScreenshotTests: ScreenTestCase {
     @MainActor func testMoreScreensLight() { more("light", []) }
     @MainActor func testMoreScreensDark() { more("dark", ["-dark"]) }
 
-    // Screens added since the redesign, in light and large text. Dark is left out because the runs on
-    // GitHub's Mac are slow and paid for. Each group is its own test so a retry repeats only that group.
+    // Screens added since the redesign, in light and large text. Dark is left out to keep the run short.
+    // Each group is its own test so a retry repeats only that group.
     @MainActor func testNewSettingsLight() { newSettings("light", []) }
     @MainActor func testNewSettingsLargeText() { newSettings("large-text", Self.largeText) }
     @MainActor func testNewHistoryLight() { newHistory("light", []) }

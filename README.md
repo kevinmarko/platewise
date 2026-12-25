@@ -39,9 +39,17 @@ Web app: Settings > Back up. Save the file to iCloud Drive or AirDrop it. iPhone
 
 Export a CSV in that app, save it to Files, then in Platewise: Settings > import. You see what will be added first, and can undo it.
 
-## Let GitHub build it
+## Build and test on your Mac
 
-Put this folder in a GitHub repository. `.github/workflows/build.yml` then builds the iPhone, widget and Watch apps on a Mac at GitHub, runs all tests and saves screenshots of every screen.
+In Terminal, from this folder:
+
+- `tools/mac-check.sh` runs the logic tests, then builds the iPhone, widget and Watch apps for the simulator. A few minutes. No Apple account or phone needed.
+- `tools/mac-check.sh screens` also runs the screen tests and saves pictures of the screens. It takes much longer, up to most of an hour.
+- `tools/mac-check.sh screens ScreenshotTests/testNewSettingsLight` runs one screen test.
+
+Results go to `build/mac-check/`: `screenshots/`, `watch/` and a log for each step. It needs Xcode 16 or later with the iOS and watchOS components (step 3 above).
+
+GitHub does not build anything by itself. `.github/workflows/build.yml` can still do the same on a Mac at GitHub when started by hand, which costs money on a private repository.
 
 ## Layout
 
