@@ -204,7 +204,7 @@ struct WorkoutLogger: View {
                                 onLoad: { memory.select(c.entry.id, set: memory.setId); sheet = .plates }, onList: { sheet = .list },
                                 onHowTo: { memory.select(c.entry.id, set: memory.setId); sheet = .cues }) { menu(c) }
                     if !roomy {
-                        WorkoutRestRow().listRowSeparator(.hidden)
+                        WorkoutRestRow().listRowSeparator(.hidden).id(Self.restRow)
                         if c.set != nil { inputs(c).listRowSeparator(.hidden) }
                     }
                     Section("Sets") {
@@ -227,8 +227,17 @@ struct WorkoutLogger: View {
                     withAnimation { proxy.scrollTo(id, anchor: .center) }
                 }
             }
+            // Otherwise the timer is a row of the list, often below the fold. Bring it into view as a rest starts.
+            .onChange(of: doneSets) { old, now in
+                guard !roomy, model.rest != nil, !now.subtracting(old).isEmpty else { return }
+                Task { @MainActor in
+                    try? await Task.sleep(for: .milliseconds(250))
+                    withAnimation { proxy.scrollTo(Self.restRow, anchor: .center) }
+                }
+            }
         }
     }
+    private static let restRow = "rest"
 
     private func number(_ entry: SessionExercise) -> Int { (session.exercises.firstIndex { $0.id == entry.id } ?? 0) + 1 }
 

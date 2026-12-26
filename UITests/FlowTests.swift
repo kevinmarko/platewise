@@ -71,6 +71,17 @@ final class FlowTests: ScreenTestCase {
         expect(app.buttons.matching(NSPredicate(format: "label CONTAINS %@", ", logged")).firstMatch, "the logged set after relaunch")
     }
 
+    /// With large text the timer sits in the scrolling list, so it has to be brought into view.
+    @MainActor func testRestTimerIsInViewWithLargeText() {
+        launch(["-demo", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXL"])
+        tap(button("Start Workout"))
+        tap(button("Log Set"))
+        Thread.sleep(forTimeInterval: 1.5) // the scroll, well inside the few seconds Undo stays
+        let skip = button("Skip rest")
+        XCTAssertTrue(skip.exists && skip.isHittable, "The rest timer is out of view")
+        XCTAssertLessThanOrEqual(skip.frame.maxY, button("Undo").frame.minY, "The rest timer is behind the pinned buttons")
+    }
+
     @MainActor func testBackupSheetOpens() {
         launch(["-demo"])
         tap(button("Settings"))
