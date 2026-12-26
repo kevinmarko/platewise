@@ -89,6 +89,7 @@
 		F3244588C7EA63611D23169F /* SharedContainer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 522F404D9DB50DDBD600E775 /* SharedContainer.swift */; };
 		F5C939ECB4C43199AA39DC09 /* LibraryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8A29CA7186ADB81A16D8DCC4 /* LibraryView.swift */; };
 		F76BE11E16F29124FC200EA0 /* WorkoutParts.swift in Sources */ = {isa = PBXBuildFile; fileRef = 09198A0E1B02AEC2F5CD6E9C /* WorkoutParts.swift */; };
+		155DC4F119EFEE440DD80721 /* WorkoutIdeasView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 44701604ADA4DB7B9A93C308 /* WorkoutIdeasView.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -227,6 +228,7 @@
 		F95173517B5120399C991326 /* RestIntents.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RestIntents.swift; sourceTree = "<group>"; };
 		FA2925A832DFC2450D683658 /* WorkoutView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkoutView.swift; sourceTree = "<group>"; };
 		3C93B0199AB3A25F0A635B7A /* Config.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Config.xcconfig; sourceTree = "<group>"; };
+		44701604ADA4DB7B9A93C308 /* WorkoutIdeasView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkoutIdeasView.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -323,6 +325,7 @@
 			isa = PBXGroup;
 			children = (
 				AF5B56737D1611061998018E /* CustomExerciseForm.swift */,
+				44701604ADA4DB7B9A93C308 /* WorkoutIdeasView.swift */,
 				5338EF137C1AD687CBDCC587 /* DescribeRoutine.swift */,
 				A20CEE97A166773D6ECBB6F7 /* ExerciseDetailView.swift */,
 				A8150AC873C3A1ED412A01C3 /* ExercisePicker.swift */,
@@ -608,6 +611,7 @@
 			files = (
 				34644CAFC11808295183AE98 /* Components.swift in Sources */,
 				A6B3E085C124B1116B4D07A6 /* CustomExerciseForm.swift in Sources */,
+				155DC4F119EFEE440DD80721 /* WorkoutIdeasView.swift in Sources */,
 				5CEE6B4D17DA3514167FF1E6 /* DescribeRoutine.swift in Sources */,
 				7C7F9F5E1171563248AC2BC9 /* ExerciseArt.swift in Sources */,
 				D1C9DE04D82B79FC7C312AC4 /* ExerciseDetailView.swift in Sources */,

@@ -31,7 +31,7 @@ struct LibraryView: View {
     }
 }
 
-/// The Explore tab: ways to get a routine, and the exercises by muscle, as colored cards.
+/// The Explore tab: ways to get a routine, workout ideas, and the exercises by muscle, as colored cards.
 struct ExploreView: View {
     @Environment(AppModel.self) private var model
     @Environment(Router.self) private var router
@@ -53,6 +53,8 @@ struct ExploreView: View {
                         ExploreCard(title: "Type or Paste a Routine", detail: "Turn a list from your notes into a routine you can start.", color: .blue)
                     }
                     .buttonStyle(.plain)
+                    SectionTitle(text: "Workout Ideas").padding(.top, 12)
+                    ChipColumns(items: IdeaGroup.allCases) { (g: IdeaGroup) in ideaCard(g) }
                     SectionTitle(text: "Muscles").padding(.top, 12)
                     ChipColumns(items: Self.muscles) { (m: Muscle) in muscleCard(m) }
                     NavigationLink {
@@ -81,6 +83,24 @@ struct ExploreView: View {
                 showPaste = false
                 open(routine.id)
             }
+        }
+    }
+
+    private func ideaCard(_ group: IdeaGroup) -> some View {
+        NavigationLink {
+            IdeaListView(group: group)
+        } label: {
+            ExploreCard(title: group.title, detail: nil, color: color(group))
+        }
+        .buttonStyle(.plain)
+    }
+
+    private func color(_ group: IdeaGroup) -> ExploreColor {
+        switch group {
+        case .start, .home: .purple
+        case .muscle, .single: .blue
+        case .strength: .orange
+        case .short: .green
         }
     }
 

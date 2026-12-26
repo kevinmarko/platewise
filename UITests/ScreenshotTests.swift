@@ -53,6 +53,27 @@ final class ScreenshotTests: ScreenTestCase {
         tap(button("Settings"))
         tap(button(startingWith: "Weight Suggestions"))
         attach("\(style)-28-suggestions")
+        app.terminate()
+
+        launch(["-demo"] + extra)
+        openTab("Explore")
+        tap(button("Build Muscle"))
+        attach("\(style)-29-idea-list")
+        tap(button(startingWith: "Upper and Lower"))
+        attach("\(style)-30-idea")
+        app.swipeUp()
+        attach("\(style)-31-idea-workouts")
+        tap(button("Add Routine"))
+        expect(button("Continue"), "the health check")
+        attach("\(style)-32-idea-health")
+        for (i, answer) in ["No", "No", "Yes", "No", "No"].enumerated() {
+            // The fifth question starts under the Continue button, where a tap would miss it.
+            if i == 4 { app.swipeUp() }
+            tap(app.segmentedControls.element(boundBy: i).buttons[answer])
+        }
+        tap(button("Continue"))
+        expect(app.navigationBars["Edit Routine"], "the new routine")
+        attach("\(style)-33-idea-added")
     }
 
     @MainActor private func walk(_ style: String, _ extra: [String]) {
