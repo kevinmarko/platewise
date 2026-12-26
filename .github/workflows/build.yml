@@ -1,10 +1,14 @@
 # Builds the app, widget and Watch app, runs the Kit tests and the screen tests.
-# Turned off: it runs only when started by hand, because Mac minutes cost money. The everyday
-# check is tools/mac-check.sh on your own Mac. Do not add a push or pull_request trigger.
+# Runs on every pull request, and by hand. It is free because this repository is public and
+# runs-on names a standard runner. Larger runners (names ending in -large or -xlarge) are
+# always charged, and a private repository pays for Mac minutes. To check on your own Mac
+# instead, use tools/mac-check.sh.
 # Runner images and their Xcode versions: https://github.com/actions/runner-images
 name: Build and test
 
 on:
+  pull_request:
+    paths-ignore: ['**.md', 'docs/**', 'stubs/**', 'tools/**']
   workflow_dispatch:
 
 permissions:
