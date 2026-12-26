@@ -7,6 +7,13 @@ extension Coach {
     }
     private static func clamp(_ v: Int, _ lo: Int, _ hi: Int) -> Int { min(hi, max(lo, v)) }
 
+    /// The weight typed into the routine, while it is newer than the last finished workout with this exercise.
+    public static func typedWeight(_ re: RoutineExercise, sessions: [Session]) -> Double? {
+        guard let kg = re.weightKg, let typedAt = re.weightSetAt else { return nil }
+        let logged = exposures(sessions, re.exerciseId).first.flatMap { last in sessions.first { $0.id == last.sessionId }?.endedAt }
+        return typedAt > (logged ?? 0) ? kg : nil
+    }
+
     /// sessions = finished sessions, newest first (everywhere below).
     public static func prescribe(_ re: RoutineExercise, exercise ex: Exercise, sessions: [Session], profile: Profile, now: Millis) -> Prescription {
         if ex.isCardio { return prescribeCardio(re, exercise: ex, sessions: sessions, profile: profile, now: now) }
@@ -52,6 +59,11 @@ extension Coach {
         // Carried forward, so a place with heavier weights picks up where you were.
         if let h = perf.first?.heldBack, !canBuild(h, ex, profile) { heldBack = h }
         let hurtNow = all.first?.pain == true
+        // A number you typed is your own choice, not a suggestion. Pain and a deload week still come first.
+        if !hurtNow, (profile.deloadUntil ?? 0) <= now, let typed = typedWeight(re, sessions: sessions) {
+            heldBack = nil
+            return out(.start, typed, flat(lo), "You set \(w(typed)) in your routine, so start there.")
+        }
         // Suggestions switched off: repeat last time exactly, with no advice about load. A pain flag still counts.
         if profile.suggestWeights == false, !hurtNow, let sets = perf.first?.sets, let first = sets.first, let end = sets.last {
             return out(.hold, first.weightKg, perSet { $0 < sets.count ? sets[$0].reps : end.reps }, "Same as last time. Weight suggestions are off.")

@@ -57,8 +57,13 @@ public struct RoutineExercise: Codable, Identifiable, Hashable, Sendable {
     /// Neighbours sharing a value are done back to back.
     public var supersetGroup: String?
     public var note: String?
-    public init(id: String = uid(), exerciseId: String, sets: Int, repLo: Int, repHi: Int, rir: Int, restSec: Int, supersetGroup: String? = nil, note: String? = nil) {
+    /// A weight typed into the routine. The next workout starts from it; once the exercise is logged, what you lifted takes over.
+    public var weightKg: Double?
+    /// When `weightKg` was typed, to tell it apart from workouts logged since.
+    public var weightSetAt: Millis?
+    public init(id: String = uid(), exerciseId: String, sets: Int, repLo: Int, repHi: Int, rir: Int, restSec: Int, supersetGroup: String? = nil, note: String? = nil, weightKg: Double? = nil, weightSetAt: Millis? = nil) {
         self.id = id; self.exerciseId = exerciseId; self.sets = sets; self.repLo = repLo; self.repHi = repHi; self.rir = rir; self.restSec = restSec; self.supersetGroup = supersetGroup; self.note = note
+        self.weightKg = weightKg; self.weightSetAt = weightSetAt
     }
 }
 /// One workout inside a routine.

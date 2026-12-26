@@ -4,17 +4,21 @@ import PlatewiseKit
 private enum PickerRoute: Hashable {
     case detail(String)
     case create(String)
+    case setUp(String)
 }
 
 /// Sheet to search and pick exercises. multi: pick several in order, then "Add 4 exercises".
+/// With `onSetUp` (adding to a routine), tapping a name opens its sets, reps and weight, and the circles tick several.
 struct ExercisePicker: View {
     var title: String
     var multi: Bool
     let onPick: ([Exercise]) -> Void
+    let onSetUp: ((RoutineExercise) -> Void)?
 
-    init(title: String = "Add Exercises", multi: Bool = true, onPick: @escaping ([Exercise]) -> Void) {
+    init(title: String = "Add Exercises", multi: Bool = true, onSetUp: ((RoutineExercise) -> Void)? = nil, onPick: @escaping ([Exercise]) -> Void) {
         self.title = title
         self.multi = multi
+        self.onSetUp = onSetUp
         self.onPick = onPick
     }
 
@@ -28,11 +32,19 @@ struct ExercisePicker: View {
             ExerciseBrowser(selected: multi ? chosen : nil,
                             onTap: { tap($0) },
                             onInfo: { path.append(.detail($0.id)) },
+                            onOpen: onSetUp == nil ? nil : { path.append(.setUp($0.id)) },
                             onCreate: { path.append(.create($0)) })
                 .navigationTitle(title)
                 .navigationBarTitleDisplayMode(.inline)
-                .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } } }
-                .safeAreaInset(edge: .bottom) { if multi { addBar } }
+                .toolbar {
+                    ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                    ToolbarItem(placement: .primaryAction) {
+                        Button { path.append(.create("")) } label: { Image(systemName: "plus") }
+                            .accessibilityLabel("Create Exercise")
+                    }
+                }
+                // Setting one up has its own button, so the bar only shows once something is ticked.
+                .safeAreaInset(edge: .bottom) { if multi && (onSetUp == nil || !chosen.isEmpty) { addBar } }
                 .navigationDestination(for: PickerRoute.self) { route in destination(route) }
         }
         .sensoryFeedback(.selection, trigger: chosen)
@@ -51,6 +63,12 @@ struct ExercisePicker: View {
         switch route {
         case .detail(let id): ExerciseDetailView(id: id)
         case .create(let name): CustomExerciseForm(initialName: name) { created($0) }
+        case .setUp(let id):
+            if let exercise = model.exercise(id) {
+                ExerciseSetupView(exercise: exercise, others: chosen.filter { $0 != id }.count,
+                                  onHowTo: { path.append(.detail(id)) },
+                                  onAdd: { add($0) })
+            }
         }
     }
 
@@ -63,8 +81,19 @@ struct ExercisePicker: View {
         if let i = chosen.firstIndex(of: exercise.id) { chosen.remove(at: i) } else { chosen.append(exercise.id) }
     }
     private func created(_ exercise: Exercise) {
+        guard onSetUp == nil else {
+            path = [.setUp(exercise.id)]
+            return
+        }
         path = []
         tap(exercise)
+    }
+    /// The one that was set up goes after any that were ticked.
+    private func add(_ entry: RoutineExercise) {
+        let ticked = chosen.filter { $0 != entry.exerciseId }.compactMap { model.exercise($0) }
+        if !ticked.isEmpty { onPick(ticked) }
+        onSetUp?(entry)
+        dismiss()
     }
     private func addAll() {
         onPick(chosen.compactMap { model.exercise($0) })
@@ -80,12 +109,15 @@ struct ExerciseBrowser: View {
     let selected: [String]?
     let onTap: ((Exercise) -> Void)?
     let onInfo: ((Exercise) -> Void)?
+    /// When set, a tap on the name opens the exercise and only the circle ticks it.
+    let onOpen: ((Exercise) -> Void)?
     let onCreate: (String) -> Void
 
-    init(muscle: Muscle? = nil, selected: [String]? = nil, onTap: ((Exercise) -> Void)? = nil, onInfo: ((Exercise) -> Void)? = nil, onCreate: @escaping (String) -> Void) {
+    init(muscle: Muscle? = nil, selected: [String]? = nil, onTap: ((Exercise) -> Void)? = nil, onInfo: ((Exercise) -> Void)? = nil, onOpen: ((Exercise) -> Void)? = nil, onCreate: @escaping (String) -> Void) {
         self.selected = selected
         self.onTap = onTap
         self.onInfo = onInfo
+        self.onOpen = onOpen
         self.onCreate = onCreate
         _muscle = State(initialValue: muscle)
     }
@@ -108,6 +140,11 @@ struct ExerciseBrowser: View {
         let places = self.places
         List {
             Group {
+                if onOpen != nil && query.isEmpty {
+                    Text("Tap a name to set sets, reps and weight. Tick circles to add several at once.")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                }
                 if !recent.isEmpty {
                     Section("Recently Used") {
                         ForEach(recent) { row($0, place: places[$0.id]) }
@@ -176,12 +213,32 @@ struct ExerciseBrowser: View {
     }
 
     @ViewBuilder private func row(_ exercise: Exercise, place: Int?) -> some View {
-        if let onTap {
+        if let onTap, let onOpen {
+            HStack(spacing: 12) {
+                Button { onTap(exercise) } label: {
+                    ExercisePlaceMark(place: place).frame(width: 34, height: 44).contentShape(Rectangle())
+                }
+                .buttonStyle(.borderless)
+                .accessibilityLabel("Select \(exercise.name)")
+                .accessibilityValue(place.map { "Number \($0)" } ?? "")
+                .accessibilityAddTraits(place == nil ? [] : .isSelected)
+                Button { onOpen(exercise) } label: {
+                    HStack(spacing: 12) {
+                        MovementThumbnail(exerciseId: exercise.id, width: 72)
+                        ExerciseNameLabel(exercise: exercise)
+                        Image(systemName: "chevron.right").foregroundStyle(.secondary).accessibilityHidden(true)
+                    }
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.borderless)
+                .foregroundStyle(Color.primary)
+            }
+        } else if let onTap {
             HStack(spacing: 8) {
                 Button { onTap(exercise) } label: {
                     HStack(spacing: 12) {
                         if selected != nil { ExercisePlaceMark(place: place) }
-                        MovementThumbnail(exerciseId: exercise.id)
+                        MovementThumbnail(exerciseId: exercise.id, width: 72)
                         ExerciseNameLabel(exercise: exercise)
                     }
                     .contentShape(Rectangle())
@@ -202,7 +259,7 @@ struct ExerciseBrowser: View {
                 ExerciseDetailView(id: exercise.id)
             } label: {
                 HStack(spacing: 12) {
-                    MovementThumbnail(exerciseId: exercise.id)
+                    MovementThumbnail(exerciseId: exercise.id, width: 72)
                     ExerciseNameLabel(exercise: exercise)
                 }
             }
@@ -215,7 +272,7 @@ private struct ExerciseNameLabel: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(exercise.name).font(.headline)
-            Text(exercise.isCardio ? "Cardio" : exercise.primary.map(\.label).joined(separator: ", "))
+            Text(exercise.musclesText)
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
         }

@@ -8,7 +8,7 @@ final class FlowTests: ScreenTestCase {
 
         tap(button("Add Exercises"))
         for name in ["Barbell back squat", "Barbell bench press", "Barbell deadlift"] {
-            tap(button(startingWith: name))
+            tap(button("Select \(name)"))
         }
         tap(button("Add 3 exercises"))
         tap(button("Start"))
@@ -53,8 +53,10 @@ final class FlowTests: ScreenTestCase {
         tap(search)
         search.typeText("Barbell curl")
         tap(button(startingWith: "Barbell curl"))
-        tap(button("Add 1 exercise"))
+        for _ in 0..<9 { tap(button("Weight (lb), more")) }
+        tap(button("Add to Routine"))
         expect(anything(containing: "Barbell curl"), "the added exercise")
+        expect(anything(containing: "at 90 lb"), "the typed weight in the routine")
         expect(anything(containing: "5 exercises"), "five exercises in the routine")
     }
 

@@ -89,6 +89,8 @@ public final class AppModel {
         guard let p = profile, let ex = byId[re.exerciseId], screening?.status != .refer else { return nil }
         return Coach.prescribe(re, exercise: ex, sessions: sessions, profile: p, now: nowMs())
     }
+    /// What the routine’s weight box shows: the weight typed there, else the one that would be suggested.
+    public func routineWeight(_ re: RoutineExercise) -> Double? { Coach.typedWeight(re, sessions: sessions) ?? prescription(re)?.weightKg }
     public func previousSet(_ ex: SessionExercise, _ set: SetLog) -> SetLog? { WorkoutLogic.previousSet(sessions, ex, set) }
     public func totals(_ s: Session) -> (sets: Int, volumeKg: Double) { WorkoutLogic.totals(s) { self.byId[$0] } }
     public func findExercises(_ query: String, muscle: Muscle? = nil, ownedOnly: Bool = true, cardioOnly: Bool = false) -> [Exercise] {
@@ -142,6 +144,10 @@ public final class AppModel {
     }
     public func addExercises(_ list: [Exercise], routineId: String, dayId: String) {
         updateRoutine(routineId) { r in if let d = r.days.firstIndex(where: { $0.id == dayId }) { r.days[d].exercises += list.map(RoutineLogic.newExercise) } }
+    }
+    /// Adds an exercise whose sets, reps and weight were already chosen.
+    public func addEntry(_ entry: RoutineExercise, routineId: String, dayId: String) {
+        updateRoutine(routineId) { r in if let d = r.days.firstIndex(where: { $0.id == dayId }) { r.days[d].exercises.append(entry) } }
     }
     public func addWorkout(routineId: String) {
         updateRoutine(routineId) { r in

@@ -167,6 +167,7 @@ struct RoutineEditor: View {
             sheet = .edit(day: day.id, entry: entry.id)
         } label: {
             RoutineExerciseRow(entry: entry, exercise: model.exercise(entry.exerciseId),
+                               rx: model.prescription(entry), unit: model.unit,
                                inSuperset: linkedNext || linkedPrevious, startsSuperset: linkedNext && !linkedPrevious)
         }
         .buttonStyle(.plain)
@@ -174,9 +175,18 @@ struct RoutineEditor: View {
             Button(role: .destructive) { remove(day.id, entry.id) } label: { Label("Remove", systemImage: "trash") }
             Button { sheet = .swap(day: day.id, entry: entry.id) } label: { Label("Swap", systemImage: "arrow.left.arrow.right") }
                 .tint(Theme.steel)
+            if index + 1 < day.exercises.count {
+                Button { toggleLink(day.id, entry.id) } label: { Label(linkedNext ? "Unlink" : "Superset", systemImage: "link") }
+                    .tint(.blue)
+            }
         }
         .accessibilityAction(named: "Swap Exercise") { sheet = .swap(day: day.id, entry: entry.id) }
         .accessibilityAction(named: "Remove") { remove(day.id, entry.id) }
+        .accessibilityActions {
+            if index + 1 < day.exercises.count {
+                Button(linkedNext ? "Unlink From Next" : "Superset With Next") { toggleLink(day.id, entry.id) }
+            }
+        }
     }
 
     @ViewBuilder private func bottomBar(_ routine: Routine) -> some View {
@@ -197,7 +207,10 @@ struct RoutineEditor: View {
     @ViewBuilder private func sheetContent(_ which: EditorSheet) -> some View {
         switch which {
         case .add(let day):
-            ExercisePicker { list in
+            ExercisePicker(onSetUp: { entry in
+                model.addEntry(entry, routineId: id, dayId: day)
+                changes += 1
+            }) { list in
                 model.addExercises(list, routineId: id, dayId: day)
                 changes += 1
             }
@@ -226,6 +239,13 @@ struct RoutineEditor: View {
         model.updateRoutine(id) { routine in
             if let d = routine.days.firstIndex(where: { $0.id == dayId }) { edit(&routine.days[d]) }
         }
+    }
+    private func toggleLink(_ dayId: String, _ entryId: String) {
+        changeDay(dayId) { day in
+            guard let i = day.exercises.firstIndex(where: { $0.id == entryId }) else { return }
+            RoutineLogic.setLink(&day.exercises, i, on: !RoutineLogic.linkedToNext(day.exercises, i))
+        }
+        changes += 1
     }
     private func rename(_ name: String) {
         model.updateRoutine(id) { routine in
@@ -277,6 +297,9 @@ struct RoutineEditor: View {
                 day.exercises[i].repLo = fresh.repLo
                 day.exercises[i].repHi = fresh.repHi
             }
+            // A weight typed for one exercise means nothing for another.
+            day.exercises[i].weightKg = nil
+            day.exercises[i].weightSetAt = nil
             day.exercises[i].exerciseId = next.id
         }
         changes += 1
@@ -378,6 +401,8 @@ private struct RoutineExerciseRow: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     let entry: RoutineExercise
     let exercise: Exercise?
+    let rx: Prescription?
+    let unit: WeightUnit
     let inSuperset: Bool
     let startsSuperset: Bool
 
@@ -407,14 +432,15 @@ private struct RoutineExerciseRow: View {
     }
 
     private var timed: Bool { exercise?.measure == .seconds }
-    /// "4 sets, 8 to 12 reps, 90 sec rest"
+    /// The routine’s own sets and reps, then the weight the next workout will fill in: "4 sets, 8 reps, 135 lb"
     private var detail: String {
-        if exercise?.isCardio == true { return "\(plural(entry.sets, "set")), \(Cardio.targetText(entry.repLo, entry.repHi)), \(entry.restSec) sec rest" }
-        return "\(plural(entry.sets, "set")), \(rangeText(entry, joiner: " to ")) \(timed ? "seconds" : "reps"), \(entry.restSec) sec rest"
+        liftText(entry, exercise, rx.map { Prescription(weightKg: $0.weightKg, reps: [], rir: $0.rir, decision: $0.decision, reason: "") }, unit)
     }
     private var spoken: String {
         let amount = exercise?.isCardio == true ? Cardio.targetText(entry.repLo, entry.repHi) : "\(rangeText(entry, joiner: " to ")) \(timed ? "seconds" : "reps")"
-        var out = "\(exercise?.name ?? "Removed exercise"), \(plural(entry.sets, "set")) of \(amount), \(entry.restSec) seconds rest"
+        var out = "\(exercise?.name ?? "Removed exercise"), \(plural(entry.sets, "set")) of \(amount)"
+        if exercise?.isCardio != true, let kg = rx?.weightKg, kg > 0 { out += " at \(weightText(kg, unit))" }
+        out += ", \(entry.restSec) seconds rest"
         if inSuperset { out += ", in a superset" }
         if let note = entry.note, !note.isEmpty { out += ". \(note)" }
         return out
@@ -434,6 +460,7 @@ private struct RoutineExerciseSheet: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
     @State private var showMore = false
+    @State private var fewestLast = true
 
     private var list: [RoutineExercise] {
         model.routine(routineId)?.days.first { $0.id == dayId }?.exercises ?? []
@@ -458,41 +485,18 @@ private struct RoutineExerciseSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
         }
-        .presentationDetents([.medium, .large])
+        .presentationDetents([.large])
+        // Closing the sheet while still typing skips the check between the two rep boxes.
+        .onDisappear { change { RoutineLogic.orderReps(&$0, keepingFewest: fewestLast) } }
     }
 
     private func amounts(_ entry: RoutineExercise) -> some View {
-        let cardio = model.exercise(entry.exerciseId)?.isCardio == true
-        let timed = model.exercise(entry.exerciseId)?.measure == .seconds
-        let word = timed ? "seconds" : "reps"
-        let step = timed ? 5 : 1
-        let cap = timed ? 600 : 50
-        let lowTop = max(1, entry.repHi)
-        let highBottom = max(1, entry.repLo)
-        return Section {
-            Stepper(value: binding(\.sets, entry), in: 1...max(10, entry.sets)) {
-                value("Sets", "\(entry.sets)")
-            }
-            if cardio {
-                Stepper {
-                    value("Time", Cardio.targetText(entry.repLo, entry.repHi))
-                } onIncrement: {
-                    nudgeTime(entry, by: 1)
-                } onDecrement: {
-                    nudgeTime(entry, by: -1)
-                }
-            } else {
-                // Each end is bounded by the other, which keeps low at or under high.
-                Stepper(value: binding(\.repLo, entry), in: 1...lowTop, step: step) {
-                    value("Fewest \(word)", "\(entry.repLo)")
-                }
-                Stepper(value: binding(\.repHi, entry), in: highBottom...max(cap, highBottom, entry.repHi), step: step) {
-                    value("Most \(word)", "\(entry.repHi)")
-                }
-            }
-            Stepper(value: binding(\.restSec, entry), in: 0...max(600, entry.restSec), step: 15) {
-                value("Rest", "\(entry.restSec) s")
-            }
+        Section {
+            // Read back from the model, so two changes in one go both stick.
+            RoutineAmountFields(exercise: model.exercise(entry.exerciseId),
+                                entry: Binding<RoutineExercise>(get: { list.first { $0.id == entryId } ?? entry }, set: { next in change { $0 = next } }),
+                                fewestLast: $fewestLast)
+                .padding(.vertical, 4)
         }
     }
 
@@ -551,10 +555,6 @@ private struct RoutineExerciseSheet: View {
                   let i = routine.days[d].exercises.firstIndex(where: { $0.id == entryId }) else { return }
             edit(&routine.days[d].exercises[i])
         }
-    }
-    private func nudgeTime(_ entry: RoutineExercise, by presses: Int) {
-        let time = max(15, Cardio.nudge(entry.repHi, by: presses))
-        change { $0.repLo = time; $0.repHi = time }
     }
     private func binding(_ key: WritableKeyPath<RoutineExercise, Int>, _ entry: RoutineExercise) -> Binding<Int> {
         Binding<Int>(get: { entry[keyPath: key] }, set: { new in change { $0[keyPath: key] = new } })
