@@ -30,21 +30,25 @@ struct LogPage: View {
             RestView(rest: rest, active: active)
         } else if let e = services.entry {
             if let set = WorkoutLogic.currentSet(e) {
-                SetEntry(entry: e, set: set, visible: visible).id(set.id)
+                if let ex = model.exercise(e.exerciseId), ex.isCardio {
+                    CardioEntry(entry: e, set: set, exercise: ex, visible: visible).id(set.id)
+                } else {
+                    SetEntry(entry: e, set: set, visible: visible).id(set.id)
+                }
             } else {
                 EntryDone(entry: e, active: active)
             }
         } else {
             VStack(spacing: 10) {
                 Text("No exercises yet").font(.headline)
-                Button("Add exercise") { adding = true }.buttonStyle(.primary)
+                Button("Add Exercise") { adding = true }.buttonStyle(.primary)
             }
         }
     }
 }
 
 /// Exercise name between the arrows to the previous and next one.
-private struct EntryHeader: View {
+struct EntryHeader: View {
     @Environment(AppModel.self) private var model
     @Environment(WatchServices.self) private var services
     let entry: SessionExercise
@@ -186,7 +190,7 @@ private struct SetEntry: View {
 }
 
 /// Wrist down, not resting.
-private struct DimmedSet: View {
+struct DimmedSet: View {
     @Environment(AppModel.self) private var model
     let entry: SessionExercise
     let set: SetLog

@@ -12,7 +12,7 @@ struct ExercisePicker: View {
     var multi: Bool
     let onPick: ([Exercise]) -> Void
 
-    init(title: String = "Add exercises", multi: Bool = true, onPick: @escaping ([Exercise]) -> Void) {
+    init(title: String = "Add Exercises", multi: Bool = true, onPick: @escaping ([Exercise]) -> Void) {
         self.title = title
         self.multi = multi
         self.onPick = onPick
@@ -44,7 +44,7 @@ struct ExercisePicker: View {
             .disabled(chosen.isEmpty)
             .padding(.horizontal, 16)
             .padding(.vertical, 8)
-            .background(Color(.systemBackground))
+            .background(Theme.background)
     }
 
     @ViewBuilder private func destination(_ route: PickerRoute) -> some View {
@@ -82,46 +82,52 @@ struct ExerciseBrowser: View {
     let onInfo: ((Exercise) -> Void)?
     let onCreate: (String) -> Void
 
-    init(selected: [String]? = nil, onTap: ((Exercise) -> Void)? = nil, onInfo: ((Exercise) -> Void)? = nil, onCreate: @escaping (String) -> Void) {
+    init(muscle: Muscle? = nil, selected: [String]? = nil, onTap: ((Exercise) -> Void)? = nil, onInfo: ((Exercise) -> Void)? = nil, onCreate: @escaping (String) -> Void) {
         self.selected = selected
         self.onTap = onTap
         self.onInfo = onInfo
         self.onCreate = onCreate
+        _muscle = State(initialValue: muscle)
     }
 
     @Environment(AppModel.self) private var model
     @State private var query = ""
     @State private var muscle: Muscle?
+    @State private var cardioOnly = false
     @State private var ownedOnly = true
 
     /// Most trained first, so the usual chips need no scrolling.
     private static let muscles: [Muscle] = [.chest, .back, .lats, .shoulders, .quads, .hamstrings, .glutes, .biceps, .triceps, .core, .calves, .lowerBack, .traps, .forearms, .adductors]
 
     var body: some View {
-        let results = model.findExercises(query, muscle: muscle, ownedOnly: ownedOnly)
+        let results = model.findExercises(query, muscle: muscle, ownedOnly: ownedOnly, cardioOnly: cardioOnly)
         let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
         let recent = trimmed.isEmpty ? recentMatches(results) : []
         let recentIds = Set(recent.map(\.id))
         let rest = recent.isEmpty ? results : results.filter { !recentIds.contains($0.id) }
         let places = self.places
         List {
-            if !recent.isEmpty {
-                Section("Recently used") {
-                    ForEach(recent) { row($0, place: places[$0.id]) }
+            Group {
+                if !recent.isEmpty {
+                    Section("Recently Used") {
+                        ForEach(recent) { row($0, place: places[$0.id]) }
+                    }
+                }
+                if !rest.isEmpty {
+                    Section(recent.isEmpty ? plural(results.count, "exercise") : "Other exercises") {
+                        ForEach(rest) { row($0, place: places[$0.id]) }
+                    }
+                }
+                Section {
+                    if results.isEmpty { nothing(trimmed) }
+                    Button { onCreate(trimmed) } label: {
+                        Label("Create Exercise", systemImage: "plus").frame(minHeight: 44)
+                    }
                 }
             }
-            if !rest.isEmpty {
-                Section(recent.isEmpty ? plural(results.count, "exercise") : "Other exercises") {
-                    ForEach(rest) { row($0, place: places[$0.id]) }
-                }
-            }
-            Section {
-                if results.isEmpty { nothing(trimmed) }
-                Button { onCreate(trimmed) } label: {
-                    Label("Create exercise", systemImage: "plus").frame(minHeight: 44)
-                }
-            }
+            .listRowBackground(Theme.card)
         }
+        .appScreen()
         .listStyle(.plain)
         .scrollDismissesKeyboard(.immediately)
         .safeAreaInset(edge: .top, spacing: 0) { filters }
@@ -144,8 +150,9 @@ struct ExerciseBrowser: View {
         VStack(spacing: 4) {
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 8) {
+                    ExerciseChip(label: "Cardio", on: cardioOnly) { cardioOnly.toggle(); muscle = nil }
                     ForEach(Self.muscles, id: \.self) { m in
-                        ExerciseChip(label: m.label, on: muscle == m) { muscle = muscle == m ? nil : m }
+                        ExerciseChip(label: m.label, on: muscle == m) { muscle = muscle == m ? nil : m; cardioOnly = false }
                     }
                 }
                 .padding(.horizontal, 16)
@@ -155,15 +162,15 @@ struct ExerciseBrowser: View {
                 .frame(minHeight: 44)
         }
         .padding(.vertical, 6)
-        .background(Color(.systemBackground))
+        .background(Theme.background)
     }
 
     @ViewBuilder private func nothing(_ trimmed: String) -> some View {
         Text(trimmed.isEmpty ? "Nothing matches these filters." : "Nothing matches \u{201C}\(trimmed)\u{201D} with these filters.")
         // Matches hidden by a filter, so nobody creates an exercise they already have.
-        if muscle != nil || ownedOnly {
+        if muscle != nil || cardioOnly || ownedOnly {
             if !model.findExercises(query, muscle: nil, ownedOnly: false).isEmpty {
-                Button("Clear filters") { muscle = nil; ownedOnly = false }
+                Button("Clear Filters") { muscle = nil; cardioOnly = false; ownedOnly = false }
             }
         }
     }
@@ -208,7 +215,7 @@ private struct ExerciseNameLabel: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(exercise.name).font(.headline)
-            Text(exercise.primary.map(\.label).joined(separator: ", "))
+            Text(exercise.isCardio ? "Cardio" : exercise.primary.map(\.label).joined(separator: ", "))
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
         }
@@ -255,7 +262,7 @@ private struct ExerciseChip: View {
             .padding(.horizontal, 14)
             .frame(minHeight: 44)
             .foregroundStyle(on ? Theme.onAccent(accent) : Color.primary)
-            .background(on ? Theme.plate(accent) : Color(.secondarySystemFill), in: Capsule())
+            .background(on ? Theme.plate(accent) : Theme.field, in: Capsule())
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(on ? .isSelected : [])

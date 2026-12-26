@@ -24,6 +24,9 @@ public enum DemoData {
         p.equipment = Equipment.allCases
         p.experience = .intermediate
         p.createdAt = now - Double(weeks * 7 + 3) * dayMs
+        // For the pictures of the next training day and of heart rate zones. Reminders stay off: turning them on would ask for permission.
+        p.trainingDays = [2, 4, 6]
+        p.heartMax = HeartMax(age: 40)
 
         let routines = [(upperName, upper), (lowerName, lower)].map { name, lifts -> Routine in
             let list = lifts.map { l in RoutineExercise(exerciseId: l.0, sets: l.1, repLo: l.2, repHi: l.3, rir: 2, restSec: l.4) }
@@ -50,10 +53,28 @@ public enum DemoData {
                 }
                 return SessionExercise(exerciseId: re.exerciseId, target: Target(sets: re.sets, repLo: re.repLo, repHi: re.repHi, rir: re.rir, restSec: re.restSec), sets: sets)
             }
-            model.restoreFinished(Session(name: routine.name, routineId: routine.id, dayId: routine.days[0].id, startedAt: start, endedAt: clock + 120_000, exercises: entries))
+            var session = Session(name: routine.name, routineId: routine.id, dayId: routine.days[0].id, startedAt: start, endedAt: clock + 120_000, exercises: entries)
+            // As a Watch would have counted it: most of the time easy, a little of it hard.
+            let seconds = Int((clock + 120_000 - start) / 1000)
+            let zones = [30, 25, 20, 10, 3].map { seconds * $0 / 100 }
+            session.heartZones = HeartZoneTime(max: 180, seconds: zones, below: seconds - zones.reduce(0, +))
+            model.restoreFinished(session)
         }
         for w in 0...weeks {
             model.addBodyMetric(toKg(178 + Double(weeks - w) * 0.4, .lb), at: now - Double((weeks - w) * 7) * dayMs - 3_600_000)
+        }
+        // Every other week, for the pictures of body measurements.
+        for w in stride(from: 0, through: weeks, by: 2) {
+            let at = now - Double((weeks - w) * 7) * dayMs - 3_600_000
+            model.addBodyMeasurement(.waist, (34 - Double(w) * 0.15) * BodyMeasurements.cmPerInch, at: at)
+            model.addBodyMeasurement(.upperArm, (13.5 + Double(w) * 0.05) * BodyMeasurements.cmPerInch, at: at)
+        }
+        // A second place with a short rack of dumbbells. The gym stays the current one.
+        if let home = model.addPlace(name: "Home") {
+            model.changePlace(home.id) {
+                $0.equipment = [.bodyweight, .dumbbell, .bench]
+                $0.dumbbellsKg = [10, 15, 20, 25, 30].map { toKg($0, .lb) }
+            }
         }
     }
 }

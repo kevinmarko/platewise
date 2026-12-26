@@ -25,6 +25,8 @@ extension Coach {
     /// Assisted machines run backwards: more weight on the stack makes the exercise easier.
     static func isAssisted(_ ex: Exercise) -> Bool { ex.loading == .stack && NameText(ex.name).has("assisted", start: true, end: true) }
     /// Bands are tagged bodyweight: a band has no number on it, so load is never prescribed or compared.
+    /// Whether an estimated 1-rep max says anything: not for holds, cardio, bodyweight or assisted work.
+    public static func hasOneRepMax(_ ex: Exercise) -> Bool { ex.measure == .reps && ex.loading != .bodyweight && !ex.isCardio && !isAssisted(ex) }
     static func isBand(_ ex: Exercise) -> Bool { ex.loading == .bodyweight && ex.equipment.contains(.band) }
     static func isKettlebell(_ ex: Exercise) -> Bool { ex.loading != .bodyweight && ex.equipment.contains(.kettlebell) }
     /// EZ and trap bars (tagged barbell + machine) and landmine setups do not weigh what the straight bar weighs.
@@ -56,8 +58,8 @@ extension Coach {
     static func isUsable(_ ex: Exercise, _ p: Profile) -> Bool {
         owns(ex, p.equipment) && !ex.stresses.contains(where: p.limitations.contains) && K.rank(ex.minExperience) <= K.rank(p.experience)
     }
-    /// Set credit an exercise gives each muscle.
+    /// Set credit an exercise gives each muscle. Cardio gives none: a run is not a set of squats.
     static func credit(_ ex: Exercise) -> [(muscle: Muscle, credit: Double)] {
-        (ex.primary + ex.secondary).uniqued().map { ($0, ex.primary.contains($0) ? 1 : K.secondarySet) }
+        ex.isCardio ? [] : (ex.primary + ex.secondary).uniqued().map { ($0, ex.primary.contains($0) ? 1 : K.secondarySet) }
     }
 }

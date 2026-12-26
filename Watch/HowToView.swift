@@ -11,6 +11,7 @@ struct HowToView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 8) {
                     Text(model.name(exerciseId)).font(.headline)
+                    ListenButton(id: exerciseId, lines: spoken)
                     if let template = MovementLibrary.shared.template(for: exerciseId) {
                         WatchFigure(template: template)
                     }
@@ -19,6 +20,13 @@ struct HowToView: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
         }
+        .onDisappear { SpeechReader.shared.stop(exerciseId) }
+    }
+
+    private var spoken: [String] {
+        HowToSpeech.lines(name: model.name(exerciseId), guide: HowToLibrary.guide(for: exerciseId),
+                          template: MovementLibrary.shared.template(for: exerciseId),
+                          cues: model.exercise(exerciseId)?.cues ?? [])
     }
 
     @ViewBuilder private var words: some View {
@@ -50,6 +58,27 @@ struct HowToView: View {
             Text(text).font(.footnote)
         }
         .accessibilityElement(children: .combine)
+    }
+}
+
+/// Reads the how-to aloud, or stops. Left out with VoiceOver, which reads the screen itself and would talk over it.
+private struct ListenButton: View {
+    let id: String
+    let lines: [String]
+    @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
+
+    var body: some View {
+        if !voiceOver && !lines.isEmpty { button }
+    }
+    private var button: some View {
+        let reading = SpeechReader.shared.reading == id
+        return Button {
+            if reading { SpeechReader.shared.stop(id) } else { SpeechReader.shared.read(id, lines: lines) }
+        } label: {
+            Label(reading ? "Stop" : "Listen", systemImage: reading ? "stop.fill" : "speaker.wave.2.fill")
+                .frame(maxWidth: .infinity, minHeight: 44)
+        }
+        .buttonStyle(.secondary)
     }
 }
 

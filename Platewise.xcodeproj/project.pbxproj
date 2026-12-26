@@ -91,6 +91,25 @@
 		F3244588C7EA63611D23169F /* SharedContainer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 522F404D9DB50DDBD600E775 /* SharedContainer.swift */; };
 		F5C939ECB4C43199AA39DC09 /* LibraryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8A29CA7186ADB81A16D8DCC4 /* LibraryView.swift */; };
 		F76BE11E16F29124FC200EA0 /* WorkoutParts.swift in Sources */ = {isa = PBXBuildFile; fileRef = 09198A0E1B02AEC2F5CD6E9C /* WorkoutParts.swift */; };
+		CF063BDADFD5CADCCAE15C98 /* HeartZoneViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7DEE53D776202C73D51043D7 /* HeartZoneViews.swift */; };
+		64CEBE434975D492B063AFCA /* RecoveryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 95419586C10FEF44B7EED824 /* RecoveryView.swift */; };
+		3EC11BBF2C258E0408DC2169 /* SettingsHeartZones.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1D090D5A03B7A53AF8061A65 /* SettingsHeartZones.swift */; };
+		1BA99C083E06F0F4E7D23979 /* StretchView.swift in Sources */ = {isa = PBXBuildFile; fileRef = EDAD764AEF8F0B0E74A6B2A2 /* StretchView.swift */; };
+		90952CF40814C81369E27AAF /* TrainingDaysView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D28EBF06DAE05165944D9BDE /* TrainingDaysView.swift */; };
+		15EC528557B498A99162A30B /* WorkoutComparisonView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A2693DFB4E73960E264C86F /* WorkoutComparisonView.swift */; };
+		5DF5F4522CA89B4004F9D5F8 /* WorkoutShare.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3C7768273D2CEB334A1F6F8E /* WorkoutShare.swift */; };
+		FF6B75F43AC1A1BB39A4BB79 /* TrainingReminders.swift in Sources */ = {isa = PBXBuildFile; fileRef = A908611D6A8561509861092E /* TrainingReminders.swift */; };
+		7F6A039D9BA835CAD104EE94 /* HeartZoneNow.swift in Sources */ = {isa = PBXBuildFile; fileRef = 84BF68D348C6F8646D0B2EDE /* HeartZoneNow.swift */; };
+		155DC4F119EFEE440DD80721 /* WorkoutIdeasView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 44701604ADA4DB7B9A93C308 /* WorkoutIdeasView.swift */; };
+		10E50D3C0BF503702E659698 /* CardioInputs.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7F81A46D7F4846E9C5657D7B /* CardioInputs.swift */; };
+		FBF22434FBBD1DFDA42F52C5 /* HealthWorkoutViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5759FDC0FCFCE70EB2219FB5 /* HealthWorkoutViews.swift */; };
+		40E9B441352924251665B3AA /* PlacesView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5CB1DA92BF870CBB0E04FB46 /* PlacesView.swift */; };
+		3E546C51C171FEFBAA9A6218 /* ProgressMeasurements.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5518D879C10E619A918C3926 /* ProgressMeasurements.swift */; };
+		15DF23317240571CBF97D32C /* ProgressMonthView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 059215F6CE796750D8054785 /* ProgressMonthView.swift */; };
+		33F10646429BC1FAC935AA3B /* ProgressRoutineView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1EB05EE20F267BD6A27E67FC /* ProgressRoutineView.swift */; };
+		DC00243AD6A60467D4F2A333 /* SettingsHealthWorkouts.swift in Sources */ = {isa = PBXBuildFile; fileRef = C61E836518E5A5C052E97B16 /* SettingsHealthWorkouts.swift */; };
+		0DC5BB4DE969CCCA2F928E5F /* HealthWorkouts.swift in Sources */ = {isa = PBXBuildFile; fileRef = 48D4C3B044A744F4BB8373BA /* HealthWorkouts.swift */; };
+		716B6530D5A60A599C52AA47 /* CardioEntry.swift in Sources */ = {isa = PBXBuildFile; fileRef = A8223403B91CC76028E6A7B7 /* CardioEntry.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -231,6 +250,25 @@
 		F95173517B5120399C991326 /* RestIntents.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RestIntents.swift; sourceTree = "<group>"; };
 		FA2925A832DFC2450D683658 /* WorkoutView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkoutView.swift; sourceTree = "<group>"; };
 		3C93B0199AB3A25F0A635B7A /* Config.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Config.xcconfig; sourceTree = "<group>"; };
+		7DEE53D776202C73D51043D7 /* HeartZoneViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HeartZoneViews.swift; sourceTree = "<group>"; };
+		95419586C10FEF44B7EED824 /* RecoveryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RecoveryView.swift; sourceTree = "<group>"; };
+		1D090D5A03B7A53AF8061A65 /* SettingsHeartZones.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsHeartZones.swift; sourceTree = "<group>"; };
+		EDAD764AEF8F0B0E74A6B2A2 /* StretchView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StretchView.swift; sourceTree = "<group>"; };
+		D28EBF06DAE05165944D9BDE /* TrainingDaysView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TrainingDaysView.swift; sourceTree = "<group>"; };
+		5A2693DFB4E73960E264C86F /* WorkoutComparisonView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkoutComparisonView.swift; sourceTree = "<group>"; };
+		3C7768273D2CEB334A1F6F8E /* WorkoutShare.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkoutShare.swift; sourceTree = "<group>"; };
+		A908611D6A8561509861092E /* TrainingReminders.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TrainingReminders.swift; sourceTree = "<group>"; };
+		84BF68D348C6F8646D0B2EDE /* HeartZoneNow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HeartZoneNow.swift; sourceTree = "<group>"; };
+		44701604ADA4DB7B9A93C308 /* WorkoutIdeasView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkoutIdeasView.swift; sourceTree = "<group>"; };
+		7F81A46D7F4846E9C5657D7B /* CardioInputs.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CardioInputs.swift; sourceTree = "<group>"; };
+		5759FDC0FCFCE70EB2219FB5 /* HealthWorkoutViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HealthWorkoutViews.swift; sourceTree = "<group>"; };
+		5CB1DA92BF870CBB0E04FB46 /* PlacesView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlacesView.swift; sourceTree = "<group>"; };
+		5518D879C10E619A918C3926 /* ProgressMeasurements.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProgressMeasurements.swift; sourceTree = "<group>"; };
+		059215F6CE796750D8054785 /* ProgressMonthView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProgressMonthView.swift; sourceTree = "<group>"; };
+		1EB05EE20F267BD6A27E67FC /* ProgressRoutineView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProgressRoutineView.swift; sourceTree = "<group>"; };
+		C61E836518E5A5C052E97B16 /* SettingsHealthWorkouts.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsHealthWorkouts.swift; sourceTree = "<group>"; };
+		48D4C3B044A744F4BB8373BA /* HealthWorkouts.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HealthWorkouts.swift; sourceTree = "<group>"; };
+		A8223403B91CC76028E6A7B7 /* CardioEntry.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CardioEntry.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -266,6 +304,8 @@
 			children = (
 				AACF52CA9DD6DF3833A2FECF /* Assets.xcassets */,
 				E65D93E37A0765401852F7DE /* HomeViews.swift */,
+				84BF68D348C6F8646D0B2EDE /* HeartZoneNow.swift */,
+				A8223403B91CC76028E6A7B7 /* CardioEntry.swift */,
 				A9F9CEFB22810A7FACDDFCDB /* HowToView.swift */,
 				22DA6B5D5793E1A413AC93CB /* Info.plist */,
 				C61F28CE591AF9EF2C2B4485 /* LiveWorkout.swift */,
@@ -328,6 +368,21 @@
 			isa = PBXGroup;
 			children = (
 				AF5B56737D1611061998018E /* CustomExerciseForm.swift */,
+				7F81A46D7F4846E9C5657D7B /* CardioInputs.swift */,
+				C61E836518E5A5C052E97B16 /* SettingsHealthWorkouts.swift */,
+				1EB05EE20F267BD6A27E67FC /* ProgressRoutineView.swift */,
+				059215F6CE796750D8054785 /* ProgressMonthView.swift */,
+				5518D879C10E619A918C3926 /* ProgressMeasurements.swift */,
+				5CB1DA92BF870CBB0E04FB46 /* PlacesView.swift */,
+				5759FDC0FCFCE70EB2219FB5 /* HealthWorkoutViews.swift */,
+				3C7768273D2CEB334A1F6F8E /* WorkoutShare.swift */,
+				5A2693DFB4E73960E264C86F /* WorkoutComparisonView.swift */,
+				D28EBF06DAE05165944D9BDE /* TrainingDaysView.swift */,
+				EDAD764AEF8F0B0E74A6B2A2 /* StretchView.swift */,
+				1D090D5A03B7A53AF8061A65 /* SettingsHeartZones.swift */,
+				95419586C10FEF44B7EED824 /* RecoveryView.swift */,
+				7DEE53D776202C73D51043D7 /* HeartZoneViews.swift */,
+				44701604ADA4DB7B9A93C308 /* WorkoutIdeasView.swift */,
 				5338EF137C1AD687CBDCC587 /* DescribeRoutine.swift */,
 				A20CEE97A166773D6ECBB6F7 /* ExerciseDetailView.swift */,
 				A8150AC873C3A1ED412A01C3 /* ExercisePicker.swift */,
@@ -395,6 +450,8 @@
 			isa = PBXGroup;
 			children = (
 				6454E43007C24CA4969F5EFC /* Components.swift */,
+				48D4C3B044A744F4BB8373BA /* HealthWorkouts.swift */,
+				A908611D6A8561509861092E /* TrainingReminders.swift */,
 				AE8FD4770632776BE6946F44 /* ExerciseArt.swift */,
 				B6F61F45BA85FF23DFF377D2 /* HealthSaver.swift */,
 				CEBA295987AB99C2BB21FD81 /* HowToPlayer.swift */,
@@ -596,6 +653,8 @@
 			buildActionMask = 2147483647;
 			files = (
 				3E8F7FD6E7A43F8F0471FB71 /* HomeViews.swift in Sources */,
+				7F6A039D9BA835CAD104EE94 /* HeartZoneNow.swift in Sources */,
+				716B6530D5A60A599C52AA47 /* CardioEntry.swift in Sources */,
 				C0D38448431160A9587AC526 /* HowToView.swift in Sources */,
 				A139736D9EBC3B58FBD50923 /* LiveWorkout.swift in Sources */,
 				C3EEC82C008C10C637F14FE1 /* LogPage.swift in Sources */,
@@ -614,7 +673,24 @@
 			buildActionMask = 2147483647;
 			files = (
 				34644CAFC11808295183AE98 /* Components.swift in Sources */,
+				0DC5BB4DE969CCCA2F928E5F /* HealthWorkouts.swift in Sources */,
+				FF6B75F43AC1A1BB39A4BB79 /* TrainingReminders.swift in Sources */,
 				A6B3E085C124B1116B4D07A6 /* CustomExerciseForm.swift in Sources */,
+				10E50D3C0BF503702E659698 /* CardioInputs.swift in Sources */,
+				DC00243AD6A60467D4F2A333 /* SettingsHealthWorkouts.swift in Sources */,
+				33F10646429BC1FAC935AA3B /* ProgressRoutineView.swift in Sources */,
+				15DF23317240571CBF97D32C /* ProgressMonthView.swift in Sources */,
+				3E546C51C171FEFBAA9A6218 /* ProgressMeasurements.swift in Sources */,
+				40E9B441352924251665B3AA /* PlacesView.swift in Sources */,
+				FBF22434FBBD1DFDA42F52C5 /* HealthWorkoutViews.swift in Sources */,
+				5DF5F4522CA89B4004F9D5F8 /* WorkoutShare.swift in Sources */,
+				15EC528557B498A99162A30B /* WorkoutComparisonView.swift in Sources */,
+				90952CF40814C81369E27AAF /* TrainingDaysView.swift in Sources */,
+				1BA99C083E06F0F4E7D23979 /* StretchView.swift in Sources */,
+				3EC11BBF2C258E0408DC2169 /* SettingsHeartZones.swift in Sources */,
+				64CEBE434975D492B063AFCA /* RecoveryView.swift in Sources */,
+				CF063BDADFD5CADCCAE15C98 /* HeartZoneViews.swift in Sources */,
+				155DC4F119EFEE440DD80721 /* WorkoutIdeasView.swift in Sources */,
 				5CEE6B4D17DA3514167FF1E6 /* DescribeRoutine.swift in Sources */,
 				7C7F9F5E1171563248AC2BC9 /* ExerciseArt.swift in Sources */,
 				D1C9DE04D82B79FC7C312AC4 /* ExerciseDetailView.swift in Sources */,

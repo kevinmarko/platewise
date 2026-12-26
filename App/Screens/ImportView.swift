@@ -29,6 +29,7 @@ struct ImportView: View {
     @State private var searching: WorkoutImport.NameMatch?
     @State private var receipt: WorkoutImport.Receipt?
     @State private var problem: String?
+    @State private var rereading = false
 
     var body: some View {
         NavigationStack {
@@ -83,11 +84,13 @@ struct ImportView: View {
         options.unit = unit
         options.dayFirst = dayFirst
         let data = source.data
+        // The preview is out of date until the file has been read again.
+        rereading = true
         Task {
             do {
                 let parsed = try await readImport(data, options)
                 // A later change wins.
-                if options.unit == unit && options.dayFirst == dayFirst { plan = model.planImport(parsed) }
+                if options.unit == unit && options.dayFirst == dayFirst { plan = model.planImport(parsed); rereading = false }
             } catch {
                 problem = error.localizedDescription
             }
@@ -98,20 +101,25 @@ struct ImportView: View {
 
     private func preview(_ plan: WorkoutImport.Plan) -> some View {
         Form {
-            summary(plan)
-            if plan.unitAssumed { unitSection }
-            if plan.dateOrderAssumed { dateSection }
-            names("Check these", plan.unsure, footer: "These could be an exercise you know. Tap one to choose, or leave it to create a new exercise.")
-            names("New exercises", plan.unknown, footer: "Not in the library. Tap one if it should be an existing exercise.")
-            names("Matched", plan.matched, footer: nil)
+            Group {
+                summary(plan)
+                if plan.unitAssumed { unitSection }
+                if plan.dateOrderAssumed { dateSection }
+                names("Check these", plan.unsure, footer: "These could be an exercise you know. Tap one to choose, or leave it to create a new exercise.")
+                names("New exercises", plan.unknown, footer: "Not in the library. Tap one if it should be an existing exercise.")
+                names("Matched", plan.matched, footer: nil)
+            }
+            .listRowBackground(Theme.card)
         }
+        .appScreen()
         .safeAreaInset(edge: .bottom) {
             if !plan.workouts.isEmpty {
                 Button("Import \(plural(plan.workouts.count, "workout"))") { save(plan) }
                     .buttonStyle(.primary)
+                    .disabled(rereading)
                     .padding(.horizontal, 16)
                     .padding(.vertical, 8)
-                    .background(Color(.systemBackground))
+                    .background(Theme.background)
             }
         }
     }

@@ -34,8 +34,9 @@ enum HistoryText {
         return weightText(kg, unit) + (loading == .perHand ? " in each hand" : "")
     }
     static func reps(_ n: Int, _ ex: Exercise?) -> String { ex?.measure == .seconds ? plural(n, "second") : plural(n, "rep") }
-    static func set(_ kg: Double, _ reps: Int, _ unit: WeightUnit, _ ex: Exercise?) -> String {
-        "\(load(kg, unit, ex?.loading)), \(self.reps(reps, ex))"
+    static func set(_ kg: Double, _ reps: Int, _ unit: WeightUnit, _ ex: Exercise?, distance: Double? = nil) -> String {
+        if ex?.isCardio == true { return Cardio.setText(seconds: reps, meters: distance, ex, unit, pace: true) }
+        return "\(load(kg, unit, ex?.loading)), \(self.reps(reps, ex))"
     }
     static func typeName(_ t: SetType) -> String {
         switch t {
@@ -47,7 +48,7 @@ enum HistoryText {
     }
     static let fatigue = ["Fresh", "Good", "Tired", "Very tired", "Worn out"]
 
-    /// Saved notes carry the weights of the day; show them in the unit chosen now.
+    /// Saved notes carry the weights and distances of the day; show them in the unit chosen now.
     static func inUnit(_ text: String, _ unit: WeightUnit) -> String {
         guard let pattern = try? NSRegularExpression(pattern: "(\\d+(?:\\.\\d+)?) (lb|kg)\\b") else { return text }
         let source = text as NSString
@@ -60,7 +61,7 @@ enum HistoryText {
                   let range = Range(match.range, in: out) else { continue }
             out.replaceSubrange(range, with: weightText(toKg(value, from), unit))
         }
-        return out
+        return Cardio.inUnit(out, unit)
     }
 }
 
@@ -73,6 +74,7 @@ struct HistorySummary {
         let detail: String
         let records: Int
         let watch: Bool
+        let minutes: Int
     }
     struct Month: Identifiable {
         let id: Date
@@ -92,7 +94,7 @@ struct HistorySummary {
             let sets = model.totals(s).sets
             let row = Row(id: s.id, name: s.name, startedAt: s.startedAt,
                           detail: "\(HistoryText.duration(HistoryText.minutes(s))), \(plural(sets, "set"))",
-                          records: counts[s.id] ?? 0, watch: s.source == "watch")
+                          records: counts[s.id] ?? 0, watch: s.source == "watch", minutes: HistoryText.minutes(s))
             let date = s.startedAt.date
             byDay[calendar.startOfDay(for: date), default: []].append(row)
             let month = calendar.dateInterval(of: .month, for: date)?.start ?? calendar.startOfDay(for: date)

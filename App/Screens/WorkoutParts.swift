@@ -1,7 +1,7 @@
 import SwiftUI
 import PlatewiseKit
 
-/// The coloured band: which exercise, which set, and what to load.
+/// The top card: the movement, which exercise, which set, and what to load.
 struct WorkoutBand<Options: View>: View {
     let current: WorkoutCurrent
     let number: Int
@@ -12,36 +12,49 @@ struct WorkoutBand<Options: View>: View {
     @ViewBuilder var options: Options
 
     @Environment(AppModel.self) private var model
-    @Environment(\.plateAccent) private var accent
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
-        Band {
+        VStack(alignment: .leading, spacing: 12) {
             HStack(alignment: .top, spacing: 8) {
+                if !typeSize.isAccessibilitySize && MovementView.hasDrawing(current.entry.exerciseId) {
+                    MovementView(exerciseId: current.entry.exerciseId, height: 80)
+                        .frame(width: 88)
+                }
                 VStack(alignment: .leading, spacing: 4) {
                     Text(model.name(current.entry.exerciseId))
-                        .font(.plate(.title2))
+                        .font(.plate(.title3))
+                        .fixedSize(horizontal: false, vertical: true)
                         .accessibilityAddTraits(.isHeader)
-                    Text(position).font(.headline)
+                    Text(position).font(.subheadline).foregroundStyle(.secondary)
                 }
                 Spacer(minLength: 0)
                 options
             }
-            load
+            // Cardio has nothing to load; its time is in the panel below.
+            if !current.isCardio { load }
+            linkRow
+        }
+        .padding(.vertical, 8)
+        // Without this a tap anywhere in the list row would press every button in it.
+        .buttonStyle(.borderless)
+    }
+
+    /// Stacked outright at the accessibility sizes: ViewThatFits kept these side by side there and broke the words.
+    @ViewBuilder private var linkRow: some View {
+        if typeSize.isAccessibilitySize {
+            VStack(alignment: .leading, spacing: 8) { links }
+        } else {
             ViewThatFits(in: .horizontal) {
                 HStack(spacing: 8) { links }
                 VStack(alignment: .leading, spacing: 8) { links }
             }
         }
-        // Without this a tap anywhere in the list row would press every button in it.
-        .buttonStyle(.borderless)
-        // Otherwise the menu button is tinted accent on accent.
-        .tint(Theme.onAccent(accent))
     }
-
     @ViewBuilder private var links: some View {
         link("Exercise \(number) of \(count)", "list.bullet", "Shows all exercises", onList)
         if current.exercise != nil {
-            link("How to", "play.circle", "Shows how to do this exercise, step by step", onHowTo)
+            link("How To", "play.circle", "Shows how to do this exercise, step by step", onHowTo)
         }
     }
     private func link(_ title: String, _ icon: String, _ hint: String, _ action: @escaping () -> Void) -> some View {
@@ -51,8 +64,8 @@ struct WorkoutBand<Options: View>: View {
                 .padding(.horizontal, 16)
                 .padding(.vertical, 8)
                 .frame(minHeight: 44)
-                .foregroundStyle(accent == .yellow ? Color.white : Color.black)
-                .background(Theme.onAccent(accent), in: RoundedRectangle(cornerRadius: 12))
+                .foregroundStyle(Color.primary)
+                .background(Theme.field, in: Capsule())
         }
         .buttonStyle(.plain)
         .accessibilityHint(hint)
@@ -88,7 +101,7 @@ struct WorkoutBand<Options: View>: View {
     @ViewBuilder private var loadContent: some View {
         Text(weight).font(.plate(.largeTitle)).monospacedDigit().fixedSize()
         if bar > 0, let profile = model.profile {
-            BarbellView(weightKg: current.weightKg, barKg: profile.barKg, unit: model.unit, smallestPlateKg: profile.smallestPlateKg, height: 72)
+            BarbellView(weightKg: current.weightKg, barKg: profile.barKg, unit: model.unit, smallestPlateKg: profile.smallestPlateKg, owned: profile.ownedPlates, height: 72)
                 .frame(minWidth: 150)
         }
         if current.exercise?.loading == .perHand { Text("in each hand").font(.headline) }
@@ -109,7 +122,7 @@ struct WorkoutPainNote: View {
         VStack(alignment: .leading, spacing: 8) {
             Label { Text(text) } icon: { Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange) }
                 .font(.subheadline)
-            Button("Swap exercise", action: onSwap)
+            Button("Swap Exercise", action: onSwap)
                 .font(.headline)
                 .frame(minHeight: 44)
                 .buttonStyle(.borderless)
@@ -124,20 +137,22 @@ struct WorkoutSetRow: View {
     let unit: WeightUnit
     let kg: Double
     let reps: Int
+    var distance: Double?
     let previous: SetLog?
     let selected: Bool
     let onTap: () -> Void
 
     @Environment(\.plateAccent) private var accent
 
-    private var kind: String {
+    /// The working set's number, or W, D, F for the other kinds.
+    private var mark: String {
         switch set.type {
-        case .warmup: return "Warm-up"
-        case .drop: return "Drop"
-        case .failure: return "Failure"
+        case .warmup: return "W"
+        case .drop: return "D"
+        case .failure: return "F"
         case .working:
             let same = entry.sets.filter { $0.type != .warmup }
-            return "Set \((same.firstIndex { $0.id == set.id } ?? 0) + 1)"
+            return "\((same.firstIndex { $0.id == set.id } ?? 0) + 1)"
         }
     }
     private var state: String {
@@ -145,11 +160,14 @@ struct WorkoutSetRow: View {
         return selected ? "Now" : ""
     }
     private var spoken: String {
-        let unitWord = exercise?.measure == .seconds ? "seconds" : "reps"
-        var out = "\(WorkoutLogic.position(entry, set)), \(weightText(kg, unit)) for \(reps) \(unitWord), \(set.done ? "logged" : "not logged")"
+        func amount(_ kg: Double, _ reps: Int, _ distance: Double?) -> String {
+            if exercise?.isCardio == true { return Cardio.spoken(seconds: reps, meters: distance, exercise, unit) }
+            return "\(weightText(kg, unit)) for \(reps) \(exercise?.measure == .seconds ? "seconds" : "reps")"
+        }
+        var out = "\(WorkoutLogic.position(entry, set)), \(amount(kg, reps, distance)), \(set.done ? "logged" : "not logged")"
         if selected { out += ", selected" }
         if set.pain == true { out += ", pain flagged" }
-        if let previous { out += ". Last time \(weightText(previous.weightKg, unit)) for \(previous.reps) \(unitWord)" }
+        if let previous { out += ". Last time \(amount(previous.weightKg, previous.reps, previous.distanceM))" }
         return out
     }
 
@@ -157,13 +175,13 @@ struct WorkoutSetRow: View {
         Button(action: onTap) {
             ViewThatFits(in: .horizontal) {
                 HStack(spacing: 12) {
-                    kindText.frame(minWidth: 64, alignment: .leading)
+                    badge
                     values
                     Spacer(minLength: 8)
                     status
                 }
                 VStack(alignment: .leading, spacing: 4) {
-                    kindText
+                    badge
                     values
                     status
                 }
@@ -176,12 +194,26 @@ struct WorkoutSetRow: View {
         .accessibilityAddTraits(.isButton)
         .accessibilityLabel(spoken)
     }
-    private var kindText: some View { Text(kind).font(.subheadline).foregroundStyle(.secondary) }
+    private var badge: some View {
+        Text(mark)
+            .font(.subheadline.weight(.bold))
+            .monospacedDigit()
+            .lineLimit(1)
+            .minimumScaleFactor(0.5)
+            .foregroundStyle(set.done ? Theme.onAccent(accent) : Color.primary)
+            .frame(width: 34, height: 34)
+            .background {
+                if set.done { Circle().fill(Theme.plate(accent)) }
+            }
+            .overlay {
+                if !set.done { Circle().strokeBorder(selected ? Theme.mark(accent) : Theme.steel, lineWidth: selected ? 3 : 1.5) }
+            }
+    }
     private var values: some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text(workoutSetText(kg, reps, exercise, unit)).font(.plate(.headline)).monospacedDigit()
+            Text(workoutSetText(kg, reps, exercise, unit, distance: distance)).font(.plate(.headline)).monospacedDigit()
             if let previous {
-                Text("Last \(workoutSetText(previous.weightKg, previous.reps, exercise, unit))").font(.subheadline).foregroundStyle(.secondary)
+                Text("Last \(workoutSetText(previous.weightKg, previous.reps, exercise, unit, distance: previous.distanceM))").font(.subheadline).foregroundStyle(.secondary)
             }
         }
     }

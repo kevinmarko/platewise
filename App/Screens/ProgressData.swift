@@ -48,7 +48,7 @@ struct ProgressSummary {
         for s in model.sessions.reversed() {
             var best: [String: ProgressPoint] = [:]
             for entry in s.exercises {
-                guard let ex = model.exercise(entry.exerciseId), ex.measure == .reps else { continue }
+                guard let ex = model.exercise(entry.exerciseId), Coach.hasOneRepMax(ex) else { continue }
                 for set in entry.sets where Coach.isHardSet(set) {
                     guard let kg = Coach.e1rm(weightKg: set.weightKg, reps: set.reps), kg > (best[ex.id]?.kg ?? 0) else { continue }
                     best[ex.id] = ProgressPoint(id: s.id, date: s.startedAt.date, kg: kg, weightKg: set.weightKg, reps: set.reps,

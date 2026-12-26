@@ -5,16 +5,23 @@ import PlatewiseKit
 struct SettingsView: View {
     var body: some View {
         Form {
-            SettingsWeights()
-            SettingsTraining()
-            SettingsWorkouts()
-            SettingsHealthApp()
-            SettingsAlertsAndWatch()
-            SettingsHealthAnswers()
-            SettingsData()
-            SettingsDelete()
-            SettingsAbout()
+            Group {
+                SettingsWeights()
+                SettingsPlaces()
+                SettingsTraining()
+                SettingsWorkouts()
+                SettingsHealthApp()
+                SettingsHealthWorkouts()
+                SettingsHeartZones()
+                SettingsAlertsAndWatch()
+                SettingsHealthAnswers()
+                SettingsData()
+                SettingsDelete()
+                SettingsAbout()
+            }
+            .listRowBackground(Theme.card)
         }
+        .appScreen()
         .navigationTitle("Settings")
         .navigationBarTitleDisplayMode(.inline)
     }
@@ -31,50 +38,26 @@ extension AppModel {
 private struct SettingsWeights: View {
     @Environment(AppModel.self) private var model
 
-    private var unit: WeightUnit { model.unit }
-    private var plates: [Double] {
-        plateSizes(unit).filter { $0 <= (unit == .lb ? 10 : 5) }.reversed()
-    }
-    /// The matching choice, or 0 when the saved plate is none of them.
-    private var plate: Double {
-        let saved = fromKg(model.profile?.smallestPlateKg ?? 0, unit)
-        return plates.first { abs($0 - saved) < 0.03 } ?? 0
-    }
-    private var plateChoice: Binding<Double> {
-        Binding(get: { plate }, set: { (v: Double) in
-            guard v > 0 else { return }
-            let kg = toKg(v, unit)
-            model.updateProfile { $0.smallestPlateKg = kg }
-        })
-    }
-    private var bar: Binding<Double> {
-        Binding(get: { fromKg(model.profile?.barKg ?? 0, unit) }, set: { (v: Double) in
-            let kg = toKg(v, unit)
-            model.updateProfile { $0.barKg = kg }
-        })
+    /// Not a plain setting: the usual bar and plate differ between the units.
+    private var unit: Binding<WeightUnit> {
+        Binding(get: { model.profile?.unit ?? .lb },
+                set: { new in model.updateProfile { $0.setUnit(new) } })
     }
 
     var body: some View {
         Section("Weights") {
-            Picker("Units", selection: model.setting(\.unit, .lb)) {
+            Picker("Units", selection: unit) {
                 Text("lb").tag(WeightUnit.lb)
                 Text("kg").tag(WeightUnit.kg)
             }
             .pickerStyle(.segmented)
-            NumberStepper(label: "Bar weight (\(unit.rawValue))", value: bar, step: unit == .lb ? 5 : 2.5, range: 0...200)
-                .id(unit)
-            Picker("Smallest plate you have", selection: plateChoice) {
-                if plate == 0 {
-                    Text(weightText(model.profile?.smallestPlateKg ?? 0, unit)).tag(0.0)
-                }
-                ForEach(plates, id: \.self) { (v: Double) in Text("\(numText(v)) \(unit.rawValue)").tag(v) }
-            }
         }
     }
 }
 
 private struct SettingsTraining: View {
     @Environment(AppModel.self) private var model
+    @AppStorage(Appearance.key) private var appearance: Appearance = .dark
 
     var body: some View {
         Section("Training") {
@@ -83,19 +66,19 @@ private struct SettingsTraining: View {
                 Text("Muscle").tag(Goal.muscle)
                 Text("General").tag(Goal.general)
             }
-            Picker("Workouts per week", selection: model.setting(\.daysPerWeek, 3)) {
+            Picker("Workouts per Week", selection: model.setting(\.daysPerWeek, 3)) {
                 ForEach([2, 3, 4, 5, 6], id: \.self) { (n: Int) in Text("\(n)").tag(n) }
             }
+            TrainingDaysLink()
         }
-        Section {
-            EquipmentPicker(equipment: model.setting(\.equipment, []))
-        } header: {
-            Text("Equipment")
-        } footer: {
-            Text("The exercise picker shows what you can do with these.")
-        }
-        Section("Color") {
-            Picker("App color", selection: accent) {
+        Section("Look") {
+            Picker("Appearance", selection: $appearance) {
+                Text("Dark").tag(Appearance.dark)
+                Text("Light").tag(Appearance.light)
+                Text("Match iPhone").tag(Appearance.system)
+            }
+            Picker("Highlight Color", selection: accent) {
+                Text("Lime").tag(Accent.lime)
                 Text("Red").tag(Accent.red)
                 Text("Blue").tag(Accent.blue)
                 Text("Green").tag(Accent.green)
@@ -105,7 +88,7 @@ private struct SettingsTraining: View {
     }
 
     private var accent: Binding<Accent> {
-        Binding(get: { model.profile?.accent ?? .red }, set: { new in model.updateProfile { $0.accent = new } })
+        Binding(get: { model.profile?.accent ?? .lime }, set: { new in model.updateProfile { $0.accent = new } })
     }
 }
 
@@ -113,7 +96,7 @@ private struct SettingsWorkouts: View {
     @Environment(AppModel.self) private var model
 
     var body: some View {
-        Section("During workouts") {
+        Section("During Workouts") {
             Toggle(isOn: model.setting(\.sound, true)) {
                 VStack(alignment: .leading) {
                     Text("Sound")
@@ -124,7 +107,7 @@ private struct SettingsWorkouts: View {
             NavigationLink {
                 WeightSuggestionsView()
             } label: {
-                LabeledContent("Weight suggestions", value: model.profile?.suggestWeights == false ? "Off" : "On")
+                LabeledContent("Weight Suggestions", value: model.profile?.suggestWeights == false ? "Off" : "On")
             }
             Toggle(isOn: model.setting(\.deloads, true)) {
                 VStack(alignment: .leading) {

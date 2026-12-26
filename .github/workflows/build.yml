@@ -1,10 +1,10 @@
 # Builds the app, widget and Watch app, runs the Kit tests and the screen tests.
+# Turned off: it runs only when started by hand, because Mac minutes cost money. The everyday
+# check is tools/mac-check.sh on your own Mac. Do not add a push or pull_request trigger.
 # Runner images and their Xcode versions: https://github.com/actions/runner-images
 name: Build and test
 
 on:
-  push:
-    paths-ignore: ['**.md', 'docs/**', 'stubs/**', 'tools/**']
   workflow_dispatch:
 
 permissions:
@@ -79,6 +79,8 @@ jobs:
             CODE_SIGNING_ALLOWED=NO 2>&1 | tee "$RUNNER_TEMP/out/build.log" | { grep -E "error:|\*\* " || true; }
 
       - name: Screen tests
+        # Stops a run that hangs while there is still time to upload what went wrong.
+        timeout-minutes: 60
         run: |
           xcrun simctl bootstatus "$UDID" -b
           xcodebuild test-without-building \
@@ -113,9 +115,19 @@ jobs:
 
       - name: Collect screenshots and errors
         if: always()
+        timeout-minutes: 10
         run: |
           out="$RUNNER_TEMP/out"
           mkdir -p "$out/screenshots"
+          for log in "$out"/*.log; do
+            [ -f "$log" ] || continue
+            grep -E "error:|error -|: fatal|Fatal error|Testing failed|\*\* [A-Z ]*FAILED|Test [Cc]ase .* failed|Executed .* with [1-9][0-9]* failure" "$log" \
+              | awk '!seen[$0]++' | head -200 | sed "s|^|$(basename "$log"): |"
+          done > "$out/errors.txt" || true
+          # Also as annotations, which can be read through the API when logs and artifacts cannot.
+          head -10 "$out/errors.txt" | cut -c1-900 | sed 's/%/%25/g; s|^|::error::|'
+          [ -s "$out/errors.txt" ] || echo "No errors found in the logs." > "$out/errors.txt"
+          { echo '### Errors'; echo '```'; head -60 "$out/errors.txt"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
           if [ -d "$out/Platewise.xcresult" ]; then
             xcrun xcresulttool export attachments --path "$out/Platewise.xcresult" --output-path "$out/screenshots" || true
           fi
@@ -137,13 +149,6 @@ jobs:
                               new, n = os.path.join(folder, f"{stem}-{n}{ext}"), n + 1
                           os.rename(old, new)
           PY
-          for log in "$out"/*.log; do
-            [ -f "$log" ] || continue
-            grep -E "error:|error -|: fatal|Fatal error|Testing failed|\*\* [A-Z ]*FAILED|Test [Cc]ase .* failed|Executed .* with [1-9][0-9]* failure" "$log" \
-              | awk '!seen[$0]++' | head -200 | sed "s|^|$(basename "$log"): |"
-          done > "$out/errors.txt" || true
-          [ -s "$out/errors.txt" ] || echo "No errors found in the logs." > "$out/errors.txt"
-          { echo '### Errors'; echo '```'; head -60 "$out/errors.txt"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload errors and screenshots
         if: always()

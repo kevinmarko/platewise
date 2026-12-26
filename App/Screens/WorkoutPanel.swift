@@ -5,6 +5,7 @@ import PlatewiseKit
 struct WorkoutRestRow: View {
     @Environment(AppModel.self) private var model
     @Environment(\.plateAccent) private var accent
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         if let rest = model.rest {
@@ -30,20 +31,45 @@ struct WorkoutRestRow: View {
         .padding(8)
         .frame(maxWidth: .infinity, alignment: .leading)
         .foregroundStyle(over ? Theme.onAccent(accent) : Color.primary)
-        .background(over ? Theme.plate(accent) : Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 12))
+        .background(over ? Theme.plate(accent) : Theme.card, in: RoundedRectangle(cornerRadius: 12))
     }
 
     @ViewBuilder private func time(_ rest: RestState, now: Millis) -> some View {
         if rest.isOver(at: now) {
             Label("Rest over", systemImage: "bell.fill").font(.plate(.headline)).fixedSize()
-        } else {
+        } else if typeSize.isAccessibilitySize {
             HStack(spacing: 6) {
                 Text("Rest")
-                Text(clockText(rest.left(at: now).rounded(.up))).font(.plate(.title2)).monospacedDigit()
+                countdown(rest, now: now)
             }
             .fixedSize()
             .accessibilityElement(children: .combine)
+        } else {
+            ring(rest, now: now)
         }
+    }
+
+    private func countdown(_ rest: RestState, now: Millis) -> some View {
+        Text(clockText(rest.left(at: now).rounded(.up))).font(.plate(.title2)).monospacedDigit()
+    }
+    /// A ring that empties as the rest runs down.
+    private func ring(_ rest: RestState, now: Millis) -> some View {
+        let fraction: Double = min(1, max(0, rest.left(at: now) / Double(max(1, rest.total))))
+        return ZStack {
+            Circle().stroke(Theme.field, lineWidth: 7)
+            Circle()
+                .trim(from: 0, to: fraction)
+                .stroke(Theme.ring, style: StrokeStyle(lineWidth: 7, lineCap: .round))
+                .rotationEffect(.degrees(-90))
+            VStack(spacing: 0) {
+                Text("Rest").font(.caption2).foregroundStyle(.secondary)
+                countdown(rest, now: now).minimumScaleFactor(0.5).lineLimit(1)
+            }
+            .padding(9)
+        }
+        .frame(width: 76, height: 76)
+        .dynamicTypeSize(...DynamicTypeSize.xxLarge)
+        .accessibilityElement(children: .combine)
     }
 
     @ViewBuilder private func buttons(_ over: Bool) -> some View {
@@ -60,11 +86,11 @@ struct WorkoutRestRow: View {
                 .frame(minWidth: 48, minHeight: 44)
                 // Color.primary, not .primary: the latter would follow the white text of "Rest over".
                 .foregroundStyle(Color.primary)
-                .background(Color(.tertiarySystemFill), in: RoundedRectangle(cornerRadius: 10))
+                .background(Theme.field, in: RoundedRectangle(cornerRadius: 10))
                 .contentShape(Rectangle())
         }
         .buttonStyle(.borderless)
-        .background(Color(.systemBackground), in: RoundedRectangle(cornerRadius: 10))
+        .background(Theme.background, in: RoundedRectangle(cornerRadius: 10))
         .accessibilityLabel(name)
     }
 }
@@ -169,7 +195,7 @@ struct WorkoutReserve: View {
                 .font(.headline)
                 .frame(minWidth: 44, maxWidth: .infinity, minHeight: 44)
                 .foregroundStyle(on ? Theme.onAccent(accent) : Color.primary)
-                .background(on ? Theme.plate(accent) : Color(.secondarySystemFill), in: RoundedRectangle(cornerRadius: 10))
+                .background(on ? Theme.plate(accent) : Theme.field, in: RoundedRectangle(cornerRadius: 10))
                 .contentShape(Rectangle())
         }
         .buttonStyle(.borderless)
@@ -193,7 +219,7 @@ struct WorkoutUndoBar: View {
                 .buttonStyle(.borderless)
         }
         .padding(.horizontal, 12)
-        .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 12))
+        .background(Theme.card, in: RoundedRectangle(cornerRadius: 12))
         .task(id: toast.id) {
             try? await Task.sleep(nanoseconds: 5_000_000_000)
             if !Task.isCancelled { onClose() }

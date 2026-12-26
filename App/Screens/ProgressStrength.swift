@@ -95,10 +95,10 @@ struct ProgressLiftChart: View {
         Chart {
             ForEach(points) { p in
                 LineMark(x: .value("Date", p.date), y: .value("Estimated 1-rep max", ProgressText.estimate(p.kg, unit)))
-                    .foregroundStyle(Theme.plate(accent))
+                    .foregroundStyle(Theme.mark(accent))
                     .accessibilityHidden(true)
                 PointMark(x: .value("Date", p.date), y: .value("Estimated 1-rep max", ProgressText.estimate(p.kg, unit)))
-                    .foregroundStyle(p.record ? Color.primary : Theme.plate(accent))
+                    .foregroundStyle(p.record ? Color.primary : Theme.mark(accent))
                     .symbol(p.record ? BasicChartSymbolShape.diamond : BasicChartSymbolShape.circle)
                     .symbolSize(p.record ? 90 : 30)
                     .accessibilityLabel(ProgressText.longDay(p.date))

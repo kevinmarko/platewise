@@ -10,6 +10,7 @@ struct ExerciseDetailView: View {
 
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.scenePhase) private var scenePhase
     @State private var editing = false
     @State private var asking = false
     @State private var clock = HowToClock()
@@ -23,6 +24,11 @@ struct ExerciseDetailView: View {
             }
         }
         .navigationBarTitleDisplayMode(.inline)
+        // On the page, not the button: a list row "disappears" just by scrolling away.
+        .onDisappear { SpeechReader.shared.stop(id) }
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .background { SpeechReader.shared.stop(id) }
+        }
     }
 
     private func page(_ exercise: Exercise) -> some View {
@@ -31,39 +37,44 @@ struct ExerciseDetailView: View {
         let template = MovementLibrary.shared.template(for: exercise.id)
         let walkthrough = guide.map { HowToWalkthrough(guide: $0, template: template) }
         return List {
-            Section {
-                Text(exercise.name).font(.plate(.title2)).accessibilityAddTraits(.isHeader)
-                if let walkthrough, let template {
-                    HowToPlayer(exerciseId: exercise.id, walkthrough: walkthrough, template: template, clock: $clock)
-                } else if MovementView.hasDrawing(exercise.id) {
-                    MovementView(exerciseId: exercise.id)
+            Group {
+                Section {
+                    Text(exercise.name).font(.plate(.title2)).accessibilityAddTraits(.isHeader)
+                    if let walkthrough, let template {
+                        HowToPlayer(exerciseId: exercise.id, walkthrough: walkthrough, template: template, clock: $clock)
+                    } else if MovementView.hasDrawing(exercise.id) {
+                        MovementView(exerciseId: exercise.id)
+                    }
+                    ListenButton(id: exercise.id, lines: HowToSpeech.lines(name: exercise.name, guide: guide, template: template, cues: exercise.cues))
                 }
-            }
-            if let guide, let walkthrough { howTo(guide, walkthrough, playable: template != nil) }
-            facts(exercise)
-            if !exercise.cues.isEmpty {
-                Section("Cues") {
-                    ForEach(Array(exercise.cues.enumerated()), id: \.offset) { item in Text(item.element) }
-                }
-            }
-            bests(exercise)
-            ExerciseTrend(exercise: exercise, history: history)
-            if !history.isEmpty {
-                Section("Last workouts") {
-                    ForEach(history.prefix(5)) { item in
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(dayText(item.at)).font(.headline)
-                            Text(item.sets.map { setText($0, exercise) }.joined(separator: "; "))
-                                .font(.subheadline)
-                                .foregroundStyle(.secondary)
-                        }
-                        .accessibilityElement(children: .combine)
+                if let guide, let walkthrough { howTo(guide, walkthrough, playable: template != nil) }
+                facts(exercise)
+                if !exercise.cues.isEmpty {
+                    Section("Cues") {
+                        ForEach(Array(exercise.cues.enumerated()), id: \.offset) { item in Text(item.element) }
                     }
                 }
+                bests(exercise)
+                ExerciseTrend(exercise: exercise, history: history)
+                if !history.isEmpty {
+                    Section("Last Workouts") {
+                        ForEach(history.prefix(5)) { item in
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(dayText(item.at)).font(.headline)
+                                Text(item.sets.map { setText($0, exercise) }.joined(separator: "; "))
+                                    .font(.subheadline)
+                                    .foregroundStyle(.secondary)
+                            }
+                            .accessibilityElement(children: .combine)
+                        }
+                    }
+                }
+                similar(exercise)
+                if exercise.custom == true { own(exercise) }
             }
-            similar(exercise)
-            if exercise.custom == true { own(exercise) }
+            .listRowBackground(Theme.card)
         }
+        .appScreen()
         .toolbar {
             if exercise.custom == true {
                 ToolbarItem(placement: .primaryAction) { Button("Edit") { editing = true } }
@@ -105,12 +116,17 @@ struct ExerciseDetailView: View {
 
     private func facts(_ exercise: Exercise) -> some View {
         Section {
-            fact("Main muscles", exercise.primary.map(\.label).joined(separator: ", "))
+            if !exercise.primary.isEmpty { fact("Main muscles", exercise.primary.map(\.label).joined(separator: ", ")) }
             if !exercise.secondary.isEmpty { fact("Also works", exercise.secondary.map(\.label).joined(separator: ", ")) }
-            MuscleMapView(primary: exercise.primary, secondary: exercise.secondary)
+            if !(exercise.primary + exercise.secondary).isEmpty { MuscleMapView(primary: exercise.primary, secondary: exercise.secondary) }
             fact("Equipment", exercise.equipment.isEmpty ? "No equipment" : exercise.equipment.map(\.label).joined(separator: ", "))
-            fact("Movement", exercise.pattern.label)
-            fact("Weight entry", loadingText(exercise.loading))
+            if exercise.isCardio {
+                fact("Movement", "Cardio")
+                fact("Logged with", Cardio.hasDistance(exercise) ? "Time, and distance if you like" : "Time")
+            } else {
+                fact("Movement", exercise.pattern.label)
+                fact("Weight entry", loadingText(exercise.loading))
+            }
         }
     }
     private func fact(_ label: String, _ value: String) -> some View {
@@ -132,8 +148,10 @@ struct ExerciseDetailView: View {
     }
 
     private func bests(_ exercise: Exercise) -> some View {
-        let records = Coach.currentBests(model.sessions, library: model.library).filter { $0.exerciseId == id }
-        return Section("Your best") {
+        // Only workouts with this exercise: this runs on every redraw, also when opened during a workout.
+        let mine = model.sessions.filter { s in s.exercises.contains { $0.exerciseId == id } }
+        let records = Coach.currentBests(mine, library: model.library).filter { $0.exerciseId == id }
+        return Section("Your Best") {
             if records.isEmpty {
                 Text("Log a set and your best numbers show up here.").foregroundStyle(.secondary)
             }
@@ -152,22 +170,29 @@ struct ExerciseDetailView: View {
         switch kind {
         case .e1rm: "Estimated 1-rep max"
         case .weight: exercise.loading == .bodyweight ? "Most added weight" : "Heaviest weight"
-        case .reps: exercise.measure == .seconds ? "Longest set" : "Most reps"
+        case .reps: exercise.isCardio ? "Longest" : exercise.measure == .seconds ? "Longest set" : "Most reps"
+        case .distance: "Farthest"
         }
     }
     private func value(_ record: PersonalRecord, _ exercise: Exercise) -> String {
-        record.kind == .reps ? amountText(Int(record.value), exercise) : weightText(record.value, model.unit)
+        switch record.kind {
+        case .distance: Cardio.distanceText(record.value, Cardio.distanceUnit(exercise, model.unit))
+        case .reps: exercise.isCardio ? clockText(record.value) : amountText(Int(record.value), exercise)
+        case .e1rm, .weight: weightText(record.value, model.unit)
+        }
     }
     private func source(_ record: PersonalRecord, _ exercise: Exercise) -> String {
         let when = dayText(record.at)
         switch record.kind {
         case .e1rm: return "From \(weightText(record.weightKg, model.unit)) for \(amountText(record.reps, exercise)), \(when)"
         case .weight: return "\(amountText(record.reps, exercise)), \(when)"
+        case .distance: return record.reps > 0 ? "In \(clockText(Double(record.reps))), \(when)" : when
         case .reps: return record.weightKg > 0 ? "At \(weightText(record.weightKg, model.unit)), \(when)" : when
         }
     }
 
     private func setText(_ set: SetLog, _ exercise: Exercise) -> String {
+        if exercise.isCardio { return Cardio.setText(seconds: set.reps, meters: set.distanceM, exercise, model.unit, pace: true) }
         if set.weightKg == 0 { return amountText(set.reps, exercise) }
         let extra = exercise.loading == .perHand ? " each hand" : exercise.loading == .bodyweight ? " added" : ""
         return "\(weightText(set.weightKg, model.unit))\(extra) for \(amountText(set.reps, exercise))"
@@ -179,7 +204,7 @@ struct ExerciseDetailView: View {
         if let profile = model.profile {
             let options = Coach.substitutes(for: exercise, library: model.library, profile: profile)
             if !options.isEmpty {
-                Section("Similar exercises") {
+                Section("Similar Exercises") {
                     ForEach(options, id: \.exercise.id) { option in
                         NavigationLink {
                             ExerciseDetailView(id: option.exercise.id)
@@ -201,9 +226,9 @@ struct ExerciseDetailView: View {
                 Text("You can\u{2019}t delete this one because it is in your routines or your workout log. Deleting it would leave gaps there.")
                     .foregroundStyle(.secondary)
             } else {
-                Button("Delete exercise", role: .destructive) { asking = true }
+                Button("Delete Exercise", role: .destructive) { asking = true }
                     .confirmationDialog("Delete \(exercise.name)?", isPresented: $asking, titleVisibility: .visible) {
-                        Button("Delete exercise", role: .destructive) {
+                        Button("Delete Exercise", role: .destructive) {
                             if model.deleteCustomExercise(id) { dismiss() }
                         }
                     }
@@ -219,6 +244,29 @@ struct ExerciseDetailView: View {
         case .bodyweight: "Bodyweight, plus any added weight"
         case .single: "One weight"
         }
+    }
+}
+
+/// Reads the how-to aloud, or stops. Left out with VoiceOver, which reads the page itself and would talk over it.
+private struct ListenButton: View {
+    let id: String
+    let lines: [String]
+    @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
+
+    var body: some View {
+        if !voiceOver && !lines.isEmpty { button }
+    }
+    private var button: some View {
+        let reading = SpeechReader.shared.reading == id
+        return Button {
+            if reading { SpeechReader.shared.stop(id) } else { SpeechReader.shared.read(id, lines: lines) }
+        } label: {
+            Label(reading ? "Stop" : "Listen", systemImage: reading ? "stop.fill" : "speaker.wave.2.fill")
+                .font(.headline)
+                .frame(maxWidth: .infinity, minHeight: 44)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.borderless)
     }
 }
 
@@ -247,7 +295,7 @@ private struct ExerciseTrend: View {
     @Environment(\.plateAccent) private var accent
 
     private var estimated: [ExerciseTrendPoint] {
-        guard exercise.measure == .reps, exercise.loading != .bodyweight else { return [] }
+        guard Coach.hasOneRepMax(exercise) else { return [] }
         return points { set in
             guard set.weightKg > 0, let kg = Coach.e1rm(weightKg: set.weightKg, reps: set.reps) else { return nil }
             return fromKg(kg, model.unit)
@@ -262,18 +310,18 @@ private struct ExerciseTrend: View {
 
     var body: some View {
         let est = estimated
-        let data = est.isEmpty ? points { Double($0.reps) } : est
-        let what = !est.isEmpty ? "Estimated 1-rep max" : exercise.measure == .seconds ? "Longest set" : "Most reps in a set"
-        let unitName = !est.isEmpty ? model.unit.rawValue : exercise.measure == .seconds ? "seconds" : "reps"
+        let data = est.isEmpty ? points { exercise.isCardio ? (Double($0.reps) / 6).rounded() / 10 : Double($0.reps) } : est
+        let what = !est.isEmpty ? "Estimated 1-rep max" : exercise.isCardio ? "Longest time" : exercise.measure == .seconds ? "Longest set" : "Most reps in a set"
+        let unitName = !est.isEmpty ? model.unit.rawValue : exercise.isCardio ? "minutes" : exercise.measure == .seconds ? "seconds" : "reps"
         if let first = data.first, let last = data.last {
             Section("Over time") {
                 Text(sentence(what, unitName, first, last, count: data.count)).font(.subheadline)
                 if data.count > 1 {
                     Chart(data) { point in
                         LineMark(x: .value("Date", point.date), y: .value(what, point.value))
-                            .foregroundStyle(Theme.plate(accent))
+                            .foregroundStyle(Theme.mark(accent))
                         PointMark(x: .value("Date", point.date), y: .value(what, point.value))
-                            .foregroundStyle(Theme.plate(accent))
+                            .foregroundStyle(Theme.mark(accent))
                     }
                     .chartYScale(domain: .automatic(includesZero: false))
                     .frame(height: 180)

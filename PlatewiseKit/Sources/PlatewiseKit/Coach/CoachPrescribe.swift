@@ -9,6 +9,7 @@ extension Coach {
 
     /// sessions = finished sessions, newest first (everywhere below).
     public static func prescribe(_ re: RoutineExercise, exercise ex: Exercise, sessions: [Session], profile: Profile, now: Millis) -> Prescription {
+        if ex.isCardio { return prescribeCardio(re, exercise: ex, sessions: sessions, profile: profile, now: now) }
         let screening = assessScreening(profile.screening)
         let n = max(1, re.sets), lo = re.repLo, hi = max(re.repLo, re.repHi)
         let rir = screening.maxEffort == .light ? max(re.rir, K.lightRir) : re.rir
@@ -23,12 +24,33 @@ extension Coach {
         func goesTo(_ kg: Double) -> String { "so the weight goes to \(w(kg))." }
         func flat(_ r: Int, _ count: Int? = nil) -> [Int] { Array(repeating: r, count: count ?? n) }
         func perSet(_ f: (Int) -> Int) -> [Int] { (0..<n).map(f) }
-        func out(_ d: Decision, _ kg: Double?, _ reps: [Int], _ reason: String, rir r: Int? = nil) -> Prescription { Prescription(weightKg: kg, reps: reps, rir: r ?? rir, decision: d, reason: reason) }
+        var heldBack: Double?
+        func out(_ d: Decision, _ kg: Double?, _ reps: [Int], _ reason: String, rir r: Int? = nil) -> Prescription {
+            var kg = kg, reason = reason, held = heldBack
+            // Never suggest a weight that cannot be loaded here.
+            if let asked = kg, asked > 0, !canBuild(asked, ex, profile) {
+                let fit = fitLoad(asked, ex, profile)
+                if fit > asked && (d == .backOff || d == .deload) {
+                    // Easing off must never end up heavier.
+                    kg = nil
+                    reason += " The lightest you can load here is \(w(fit)), which is more, so swap this exercise while you are here."
+                } else {
+                    if fit < asked { held = max(held ?? 0, asked) }
+                    kg = fit
+                    reason += " You can’t load \(w(asked)) here, so use \(w(fit))."
+                }
+            }
+            return Prescription(weightKg: kg, reps: reps, rir: r ?? rir, decision: d, reason: reason, heldBackKg: held.flatMap { $0 > (kg ?? 0) ? $0 : nil })
+        }
 
         let all = exposures(sessions, ex.id)
         // A loaded lift logged at 0 means the weight was never entered, so it says nothing about load.
         let countsAtZero = ex.loading == .bodyweight || isAssisted(ex)
-        let perf = performances(all).filter { $0.weightKg > 0 || countsAtZero }
+        var perf = performances(all).filter { $0.weightKg > 0 || countsAtZero }
+        // A day held back only by what another place had does not pull this one down.
+        if let i = perf.firstIndex(where: { e in e.heldBack.map { !canBuild($0, ex, profile) } ?? true }) { perf.removeFirst(i) }
+        // Carried forward, so a place with heavier weights picks up where you were.
+        if let h = perf.first?.heldBack, !canBuild(h, ex, profile) { heldBack = h }
         let hurtNow = all.first?.pain == true
         // Suggestions switched off: repeat last time exactly, with no advice about load. A pain flag still counts.
         if profile.suggestWeights == false, !hurtNow, let sets = perf.first?.sets, let first = sets.first, let end = sets.last {
@@ -88,6 +110,7 @@ extension Coach {
             if let r = runs.last, isBand(ex) || abs(r.kg - s.weightKg) < 0.05 { runs[runs.count - 1].reps.append(s.reps) } else { runs.append((s.weightKg, [s.reps])) }
         }
         let fact = list(runs.map { setsText($0.reps, $0.kg, ex, profile.unit) }, "then")
+        if heldBack == nil && loaded && base > fitLoad(base, ex, profile) + 0.05 { heldBack = base }
 
         let few = max(1, roundInt(Double(loaded ? lo : min(lo, weakest)) * 0.6))
         if hurtNow && painCount >= K.painSessions {
@@ -115,6 +138,20 @@ extension Coach {
             let since = "It has been \(gap) days since your last \(name), so"
             return out(.backOff, kg, flat(loaded ? lo : eased),
                        kg < base ? "\(since) start at \(w(kg)) instead of \(w(base)) and build back." : "\(since) \(loaded ? "stay at \(w(base)), already the lightest, and do \(lo) \(unitWord) per set" : "ease back in with \(eased) \(unitWord) per set").")
+        }
+
+        // Last time's weight is not one you can load here.
+        if loaded && !canBuild(base, ex, profile) {
+            let kg = fitLoad(base, ex, profile)
+            if kg > base {
+                return out(.hold, kg, flat(lo), "You did \(fact), but the lightest you can load here is \(w(kg)), so start with \(lo) \(unitWord) and stop if that is too heavy.")
+            }
+            // A lighter weight is worth more reps at the same effort.
+            let reps = perSet { i in
+                if timed { return clamp(prev(i), lo, hi) }
+                return clamp(int((((base / kg) * (1 + Double(prev(i) + lastRir) / 30) - 1) * 30 - Double(rir) + 1e-6).rounded(.down)), lo, hi)
+            }
+            return out(.hold, kg, reps, "You did \(fact), but you can’t load \(w(base)) here, so use \(w(kg))\(reps.contains { $0 > weakest } ? " for more \(unitWord)" : "").")
         }
 
         // The routine changed since last time: judge last time by its own target, then translate.
@@ -204,6 +241,21 @@ extension Coach {
                 : out(.addReps, 0, plus(hi + over), "You did \(fact), \(keepAndGet(0, oneMore))")
         }
         let next = nextUp(base, ex, profile)
+        // With listed weights there may be nothing heavier, or only something much heavier.
+        let listed = ownedLoads(ex, profile) != nil
+        if listed && next <= base + 0.01 {
+            let top = "You did \(fact) and \(w(base)) is the heaviest you can load here"
+            return beyond
+                ? out(.hold, base, flat(hi + over), "\(top), so pick a harder version to keep progressing.")
+                : out(.addReps, base, plus(hi + over), "\(top), \(keepAndGet(base, oneMore))")
+        }
+        if listed && next - base > toKg(1.5 * weightStep(profile.unit, ex), profile.unit) && next > base * (1 + K.maxIncrease) + 0.01 {
+            // A gap wider than the usual step: move only once the bottom of the range is within reach (Epley), or at twice the top.
+            let reach = timed || (base * (1 + Double(weakest + lastRir) / 30) / next - 1) * 30 - Double(rir) >= Double(lo - K.farShortReps)
+            return beyond && (reach || weakest >= 2 * hi)
+                ? out(.addWeight, next, flat(lo), "You did \(fact), so the weight goes to \(w(next)), a big step up but the next you can load here.")
+                : out(.addReps, base, plus(max(hi + over, 2 * hi)), "You did \(fact), but the next you can load here is \(w(next)), a big jump, \(keepAndGet(base, oneMore))")
+        }
         if next > base * (1 + K.maxIncrease) + 0.01 && !beyond {
             return out(.addReps, base, plus(hi + over), "You did \(fact), but \(w(next)) is a big jump, \(keepAndGet(base, "\(oneMore) first"))")
         }

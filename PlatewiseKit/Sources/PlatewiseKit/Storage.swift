@@ -33,7 +33,9 @@ public struct Storage: Sendable {
 
 /// Same shape as the web app's backup file.
 struct BackupFile: Codable {
-    struct Tables: Codable { var profile: [Profile]; var routines: [Routine]; var sessions: [Session]; var customExercises: [Exercise]; var bodyMetrics: [BodyMetric] }
+    struct Tables: Codable { var profile: [Profile]; var routines: [Routine]; var sessions: [Session]; var customExercises: [Exercise]; var bodyMetrics: [BodyMetric]
+        /// iPhone only, and left out when empty so the file is the same as before.
+        var bodyMeasurements: [BodyMeasurement]? }
     var app: String, version: Int, exportedAt: Millis?, data: Tables
 }
 public struct BackupProblem: LocalizedError, Equatable { public var message: String; public var errorDescription: String? { message } }
@@ -45,6 +47,10 @@ public struct WatchPayload: Codable, Sendable {
     public var customExercises: [Exercise]
     public var sessions: [Session]
     public var sentAt: Millis
+
+    /// Whether this is newer than the data in use, sent at `last`. Data read back at launch (`stored`) must really be newer;
+    /// data just delivered may also be far older, which means the iPhone's clock was set back.
+    public func replaces(dataSentAt last: Millis, stored: Bool) -> Bool { sentAt > last || (!stored && last - sentAt > dayMs) }
 }
 
 enum CSV {

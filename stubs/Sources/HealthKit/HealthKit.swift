@@ -23,6 +23,10 @@ public struct HKQuantityTypeIdentifier: RawRepresentable, Hashable, Sendable {
     public static var height: Self { fatalError() }
     public static var stepCount: Self { fatalError() }
     public static var distanceWalkingRunning: Self { fatalError() }
+    public static var distanceCycling: Self { fatalError() }
+    public static var distanceSwimming: Self { fatalError() }
+    public static var distanceWheelchair: Self { fatalError() }
+    public static var distanceDownhillSnowSports: Self { fatalError() }
     public static var appleExerciseTime: Self { fatalError() }
 }
 public struct HKCharacteristicTypeIdentifier: RawRepresentable, Hashable, Sendable { public var rawValue: String; public init(rawValue: String) { fatalError() } }
@@ -63,8 +67,9 @@ open class HKQuantity: NSObject, @unchecked Sendable {
     open func doubleValue(for unit: HKUnit) -> Double { fatalError() }
 }
 open class HKDevice: NSObject, @unchecked Sendable { open class func local() -> HKDevice { fatalError() } }
-open class HKSourceRevision: NSObject, @unchecked Sendable {}
-open class HKObject: NSObject, @unchecked Sendable { open var uuid: UUID { fatalError() }; open var metadata: [String: Any]? { fatalError() }; open var device: HKDevice? { fatalError() } }
+open class HKSource: NSObject, @unchecked Sendable { open var name: String { fatalError() }; open var bundleIdentifier: String { fatalError() } }
+open class HKSourceRevision: NSObject, @unchecked Sendable { open var source: HKSource { fatalError() } }
+open class HKObject: NSObject, @unchecked Sendable { open var uuid: UUID { fatalError() }; open var metadata: [String: Any]? { fatalError() }; open var device: HKDevice? { fatalError() }; open var sourceRevision: HKSourceRevision { fatalError() } }
 open class HKSample: HKObject, @unchecked Sendable { open var startDate: Date { fatalError() }; open var endDate: Date { fatalError() }; open var sampleType: HKSampleType { fatalError() } }
 open class HKQuantitySample: HKSample, @unchecked Sendable {
     public init(type quantityType: HKQuantityType, quantity: HKQuantity, start startDate: Date, end endDate: Date) { fatalError() }
@@ -76,9 +81,11 @@ open class HKWorkoutEvent: NSObject, @unchecked Sendable {}
 open class HKWorkout: HKSample, @unchecked Sendable {
     open var workoutActivityType: HKWorkoutActivityType { fatalError() }
     open var duration: TimeInterval { fatalError() }
+    open var totalDistance: HKQuantity? { fatalError() }
+    open var totalEnergyBurned: HKQuantity? { fatalError() }
     open func statistics(for quantityType: HKQuantityType) -> HKStatistics? { fatalError() }
 }
-public enum HKWorkoutActivityType: UInt, Sendable { case functionalStrengthTraining = 20, traditionalStrengthTraining = 50, crossTraining = 11, running = 37, walking = 52, cycling = 13, coreTraining = 59, highIntensityIntervalTraining = 63, flexibility = 62, other = 3000 }
+public enum HKWorkoutActivityType: UInt, Sendable { case functionalStrengthTraining = 20, traditionalStrengthTraining = 50, crossTraining = 11, running = 37, walking = 52, cycling = 13, coreTraining = 59, highIntensityIntervalTraining = 63, flexibility = 62, elliptical = 16, rowing = 35, stairClimbing = 44, jumpRope = 64, mixedCardio = 73, other = 3000 }
 public enum HKWorkoutSessionLocationType: Int, Sendable { case unknown = 1, indoor, outdoor }
 open class HKWorkoutConfiguration: NSObject, @unchecked Sendable {
     public override init() { fatalError() }
@@ -95,6 +102,7 @@ open class HKStatistics: NSObject, @unchecked Sendable {
     open func minimumQuantity() -> HKQuantity? { fatalError() }
     open func maximumQuantity() -> HKQuantity? { fatalError() }
     open func mostRecentQuantity() -> HKQuantity? { fatalError() }
+    open func mostRecentQuantityDateInterval() -> DateInterval? { fatalError() }
 }
 
 public struct HKQueryOptions: OptionSet, Sendable { public var rawValue: UInt; public init(rawValue: UInt) { fatalError() }; public static var strictStartDate: Self { fatalError() }; public static var strictEndDate: Self { fatalError() } }

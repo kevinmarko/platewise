@@ -19,6 +19,7 @@ struct WorkoutNow {
         target = Self.target(set, model.exercise(entry.exerciseId), model.unit)
     }
     static func target(_ set: SetLog, _ ex: Exercise?, _ unit: WeightUnit) -> String {
+        if ex?.isCardio == true { return Cardio.targetText(set.reps, set.reps) }
         let timed = ex?.measure == .seconds
         guard set.weightKg > 0 else { return timed ? plural(set.reps, "second") : plural(set.reps, "rep") }
         let weight = (ex?.loading == .bodyweight ? "+" : "") + weightText(set.weightKg, unit)

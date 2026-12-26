@@ -37,8 +37,9 @@ struct ProgressBodySection: View {
                 }
                 .frame(minHeight: 44)
             }
+            ProgressMeasurementsLink()
         } header: {
-            ProgressHeading(text: "Body weight")
+            ProgressHeading(text: "Body")
         }
     }
 
@@ -61,17 +62,19 @@ struct ProgressBodySection: View {
     private var chart: some View {
         Chart {
             ForEach(model.bodyMetrics) { m in
-                LineMark(x: .value("Date", m.at.date), y: .value("Body weight", shown(m)))
-                    .foregroundStyle(Theme.plate(accent))
+                LineMark(x: .value("Date", m.at.date), y: .value("Body Weight", shown(m)))
+                    .foregroundStyle(Theme.mark(accent))
                     .accessibilityHidden(true)
-                PointMark(x: .value("Date", m.at.date), y: .value("Body weight", shown(m)))
-                    .foregroundStyle(Theme.plate(accent))
+                PointMark(x: .value("Date", m.at.date), y: .value("Body Weight", shown(m)))
+                    .foregroundStyle(Theme.mark(accent))
                     .symbolSize(30)
                     .accessibilityLabel(ProgressText.longDay(m.at.date))
                     .accessibilityValue(amount(m))
             }
         }
         .chartYScale(domain: ProgressText.domain(model.bodyMetrics.map { shown($0) }))
+        // Room for the last date under the axis, which was cut to "…".
+        .chartXScale(range: .plotDimension(endPadding: 40))
         .frame(height: 160)
         .accessibilityLabel("Body weight over time, in \(model.unit == .lb ? "pounds" : "kilograms")")
     }
@@ -121,22 +124,26 @@ struct ProgressBodyList: View {
 
     var body: some View {
         List {
-            if let deleted {
-                Button("Undo delete", systemImage: "arrow.uturn.backward") {
-                    model.addBodyMetric(deleted.weightKg, at: deleted.at)
-                    self.deleted = nil
+            Group {
+                if let deleted {
+                    Button("Undo delete", systemImage: "arrow.uturn.backward") {
+                        model.addBodyMetric(deleted.weightKg, at: deleted.at)
+                        self.deleted = nil
+                    }
+                    .frame(minHeight: 44)
                 }
-                .frame(minHeight: 44)
-            }
-            ForEach(Array(model.bodyMetrics.reversed())) { metric in
-                ProgressBodyRow(metric: metric, unit: model.unit) {
-                    model.deleteBodyMetric(metric.id)
-                    deleted = metric
+                ForEach(Array(model.bodyMetrics.reversed())) { metric in
+                    ProgressBodyRow(metric: metric, unit: model.unit) {
+                        model.deleteBodyMetric(metric.id)
+                        deleted = metric
+                    }
                 }
             }
+            .listRowBackground(Theme.card)
         }
+        .appScreen()
         .listStyle(.plain)
-        .navigationTitle("Body weight")
+        .navigationTitle("Body Weight")
         .navigationBarTitleDisplayMode(.inline)
     }
 }

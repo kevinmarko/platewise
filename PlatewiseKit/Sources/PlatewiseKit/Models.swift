@@ -17,7 +17,7 @@ public enum SetType: String, Codable, CaseIterable, Sendable { case warmup, work
 /// How weight is entered. perHand = one dumbbell; bodyweight = added load.
 public enum Loading: String, Codable, CaseIterable, Sendable { case barbell, perHand = "per-hand", stack, bodyweight, single }
 public enum Measure: String, Codable, CaseIterable, Sendable { case reps, seconds }
-public enum Accent: String, Codable, CaseIterable, Sendable { case red, blue, green, yellow }
+public enum Accent: String, Codable, CaseIterable, Sendable { case lime, red, blue, green, yellow }
 
 public struct Exercise: Codable, Identifiable, Hashable, Sendable {
     public var id: String
@@ -37,9 +37,11 @@ public struct Exercise: Codable, Identifiable, Hashable, Sendable {
     public var minExperience: Experience
     public var cues: [String]
     public var custom: Bool?
-    public init(id: String, name: String, aliases: [String]? = nil, pattern: Pattern, primary: [Muscle], secondary: [Muscle] = [], equipment: [Equipment], loading: Loading, measure: Measure = .reps, compound: Bool, unilateral: Bool? = nil, stresses: [Limitation] = [], minExperience: Experience = .new, cues: [String] = [], custom: Bool? = nil) {
+    /// Logged with a time and a distance; the measure is then .seconds. Missing means no. See Cardio.
+    public var cardio: Bool?
+    public init(id: String, name: String, aliases: [String]? = nil, pattern: Pattern, primary: [Muscle], secondary: [Muscle] = [], equipment: [Equipment], loading: Loading, measure: Measure = .reps, compound: Bool, unilateral: Bool? = nil, stresses: [Limitation] = [], minExperience: Experience = .new, cues: [String] = [], custom: Bool? = nil, cardio: Bool? = nil) {
         self.id = id; self.name = name; self.aliases = aliases; self.pattern = pattern; self.primary = primary; self.secondary = secondary; self.equipment = equipment; self.loading = loading
-        self.measure = measure; self.compound = compound; self.unilateral = unilateral; self.stresses = stresses; self.minExperience = minExperience; self.cues = cues; self.custom = custom
+        self.measure = measure; self.compound = compound; self.unilateral = unilateral; self.stresses = stresses; self.minExperience = minExperience; self.cues = cues; self.custom = custom; self.cardio = cardio
     }
 }
 
@@ -92,8 +94,10 @@ public struct SetLog: Codable, Identifiable, Hashable, Sendable {
     public var pain: Bool?
     public var done: Bool
     public var completedAt: Millis?
-    public init(id: String = uid(), type: SetType = .working, weightKg: Double, reps: Int, rir: Int? = nil, pain: Bool? = nil, done: Bool = false, completedAt: Millis? = nil) {
-        self.id = id; self.type = type; self.weightKg = weightKg; self.reps = reps; self.rir = rir; self.pain = pain; self.done = done; self.completedAt = completedAt
+    /// Metres, for cardio. nil when none was given.
+    public var distanceM: Double?
+    public init(id: String = uid(), type: SetType = .working, weightKg: Double, reps: Int, rir: Int? = nil, pain: Bool? = nil, done: Bool = false, completedAt: Millis? = nil, distanceM: Double? = nil) {
+        self.id = id; self.type = type; self.weightKg = weightKg; self.reps = reps; self.rir = rir; self.pain = pain; self.done = done; self.completedAt = completedAt; self.distanceM = Cardio.clean(distanceM)
     }
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -104,6 +108,7 @@ public struct SetLog: Codable, Identifiable, Hashable, Sendable {
         rir = try c.decodeIfPresent(Double.self, forKey: .rir).map(clampedInt)
         pain = try c.decodeIfPresent(Bool.self, forKey: .pain); done = try c.decode(Bool.self, forKey: .done)
         completedAt = try c.decodeIfPresent(Double.self, forKey: .completedAt)
+        distanceM = Cardio.clean(try c.decodeIfPresent(Double.self, forKey: .distanceM))
     }
 }
 func clampedInt(_ v: Double) -> Int { v.isFinite ? Int(min(1_000_000, max(-1_000_000, v)).rounded()) : 0 }
@@ -127,7 +132,9 @@ public struct Prescription: Codable, Hashable, Sendable {
     public var decision: Decision
     /// One plain sentence with the real numbers.
     public var reason: String
-    public init(weightKg: Double?, reps: [Int], rir: Int, decision: Decision, reason: String) { self.weightKg = weightKg; self.reps = reps; self.rir = rir; self.decision = decision; self.reason = reason }
+    /// The weight you were on, when this place could not load it. A place that can carries on from there.
+    public var heldBackKg: Double?
+    public init(weightKg: Double?, reps: [Int], rir: Int, decision: Decision, reason: String, heldBackKg: Double? = nil) { self.weightKg = weightKg; self.reps = reps; self.rir = rir; self.decision = decision; self.reason = reason; self.heldBackKg = heldBackKg }
 }
 public struct SessionExercise: Codable, Identifiable, Hashable, Sendable {
     public var id: String
@@ -164,6 +171,8 @@ public struct Session: Codable, Identifiable, Hashable, Sendable {
     public var review: [ReviewNote]?
     /// "watch" when started there, nil on the iPhone. The device that starts a workout owns it (see LiveLink). Not in web backups.
     public var source: String?
+    /// Counted by the Watch; nil without readings. Not in web backups.
+    public var heartZones: HeartZoneTime?
     public init(id: String = uid(), name: String, routineId: String? = nil, dayId: String? = nil, startedAt: Millis = nowMs(), endedAt: Millis? = nil, isDeload: Bool? = nil, exercises: [SessionExercise] = [], note: String? = nil, fatigue: Int? = nil, review: [ReviewNote]? = nil, source: String? = nil) {
         self.id = id; self.name = name; self.routineId = routineId; self.dayId = dayId; self.startedAt = startedAt; self.endedAt = endedAt; self.isDeload = isDeload; self.exercises = exercises; self.note = note; self.fatigue = fatigue; self.review = review; self.source = source
     }
@@ -207,6 +216,9 @@ public struct Profile: Codable, Hashable, Sendable {
     public var activeRoutineId: String?
     public var barKg: Double = 45 * kgPerLb
     public var smallestPlateKg: Double = 2.5 * kgPerLb
+    /// Where you train, see Places.swift. Missing means one place, made from the three fields above and `equipment`.
+    public var places: [Place]?
+    public var placeId: String?
     public var sound: Bool = true
     public var keepAwake: Bool = true
     public var deloads: Bool = true
@@ -220,8 +232,18 @@ public struct Profile: Codable, Hashable, Sendable {
     public var createdAt: Millis = nowMs()
     /// iPhone only; missing means off until the lifter turns it on.
     public var saveToHealth: Bool?
+    /// iPhone only: show other apps' workouts from Apple Health in History. Missing means off.
+    public var showHealthWorkouts: Bool?
     /// Open the Watch app when a workout starts on the iPhone. Missing means off.
     public var openWatchApp: Bool?
+    /// Calendar weekdays (1 is Sunday) the lifter means to train. See TrainingDays.
+    public var trainingDays: [Int]?
+    /// iPhone only; missing means off.
+    public var trainingReminders: Bool?
+    /// Minutes after midnight. Missing means TrainingDays.defaultMinute.
+    public var reminderMinute: Int?
+    /// Missing means heart rate zones are off.
+    public var heartMax: HeartMax?
     public init() {}
 }
 public struct BodyMetric: Codable, Identifiable, Hashable, Sendable {
@@ -244,7 +266,7 @@ public struct MuscleVolume: Codable, Hashable, Sendable {
     public init(muscle: Muscle, sets: Double, target: [Double]) { self.muscle = muscle; self.sets = sets; self.target = target }
 }
 public struct PersonalRecord: Codable, Hashable, Sendable {
-    public enum Kind: String, Codable, Sendable { case e1rm, weight, reps }
+    public enum Kind: String, Codable, Sendable { case e1rm, weight, reps, distance }
     public var exerciseId: String
     public var kind: Kind
     public var value: Double

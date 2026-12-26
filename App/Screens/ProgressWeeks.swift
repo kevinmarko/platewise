@@ -17,7 +17,7 @@ struct ProgressWeeksSection: View {
             }
             Text("Last 12 weeks. The dashed line is your weekly goal of \(goal).").font(.footnote).foregroundStyle(.secondary)
         } header: {
-            ProgressHeading(text: "Workouts per week")
+            ProgressHeading(text: "Workouts per Week")
         }
     }
 
@@ -25,7 +25,7 @@ struct ProgressWeeksSection: View {
         Chart {
             ForEach(weeks) { week in
                 BarMark(x: .value("Week", week.id), y: .value("Workouts", week.count), width: .fixed(14))
-                    .foregroundStyle(Theme.plate(accent))
+                    .foregroundStyle(Theme.mark(accent))
                     .accessibilityLabel("Week of \(ProgressText.shortDay(week.id))")
                     .accessibilityValue(plural(week.count, "workout"))
             }
@@ -57,7 +57,7 @@ struct ProgressRecordsSection: View {
                 }
             }
         } header: {
-            ProgressHeading(text: "Recent records")
+            ProgressHeading(text: "Recent Records")
         }
     }
 
@@ -74,6 +74,8 @@ struct ProgressRecordsSection: View {
         switch r.kind {
         case .e1rm: return "Estimated 1-rep max \(numText(ProgressText.estimate(r.value, model.unit))) \(model.unit.rawValue)"
         case .weight: return "Heaviest set: \(HistoryText.set(r.weightKg, r.reps, model.unit, ex))"
+        case .reps where ex?.isCardio == true: return "Longest: \(clockText(r.value))"
+        case .distance: return "Farthest: \(Cardio.distanceText(r.value, Cardio.distanceUnit(ex, model.unit)))"
         case .reps: return "Most reps: \(HistoryText.set(r.weightKg, r.reps, model.unit, ex))"
         }
     }

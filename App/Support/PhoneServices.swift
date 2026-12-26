@@ -18,6 +18,11 @@ final class PhoneServices {
     /// From the Watch, while both show the workout; nil when there was no reading for a while.
     private(set) var liveHeartRate: Int?
 
+    /// Training day notifications. Kept in step with the settings from here.
+    let reminders: TrainingReminders
+    /// Other apps' workouts from Apple Health, for History.
+    let healthWorkouts: HealthWorkouts
+
     @ObservationIgnored private let model: AppModel
     @ObservationIgnored private let healthSaver = HealthSaver()
     @ObservationIgnored private let activity = LiveActivityController()
@@ -33,6 +38,8 @@ final class PhoneServices {
     /// Runs in App.init, also when the system launches the app in the background for a Live Activity button or for Watch data.
     init(model: AppModel) {
         self.model = model
+        reminders = TrainingReminders(model: model)
+        healthWorkouts = HealthWorkouts(model: model)
         live = LiveLink(model: model, me: .phone)
         lastActive = model.active?.id
         model.onWorkoutChange = { [weak self] _, _ in self?.workoutChanged() }
@@ -56,7 +63,7 @@ final class PhoneServices {
         live.onHeart = { [weak self] _, bpm in self?.heart(bpm) }
         live.onRemote = { [weak self] event in
             // The Watch stops sending its own copy.
-            if case .finished(let s) = event, s.source == "watch" { self?.watch.confirm(s.id) }
+            if case .finished(let s) = event, s.source == "watch", self?.model.persist(s.id) == true { self?.watch.confirm(s.id) }
         }
         live.start()
         watch.onApplied = { [weak self] at in self?.lastWatchSync = at }
@@ -71,6 +78,7 @@ final class PhoneServices {
         }
         readHealth()
         showWorkout()
+        reminders.refresh()
     }
 
     /// Asks for permission and turns saving on.
@@ -91,6 +99,7 @@ final class PhoneServices {
         await alerts.ask()
         alertsAllowed = await alerts.allowed()
         showWorkout()
+        reminders.refresh()
     }
     func syncWatchNow() { watch.send() }
 
@@ -100,11 +109,13 @@ final class PhoneServices {
         readHealth()
         alerts.forget()
         showWorkout()
+        reminders.refresh()
         Task { alertsAllowed = await alerts.allowed(); await saveToHealth() }
     }
     private func dataChanged() {
         readHealth()
         showWorkout() // the unit or the sound setting may be different
+        reminders.sync() // also after a restore or "Delete everything"
         watch.sendSoon()
     }
     private func workoutChanged() {
@@ -144,11 +155,11 @@ final class PhoneServices {
         Task { await saveToHealth() }
     }
     private func receive(_ s: Session) -> Bool {
-        // Sent before the Watch heard of "Delete everything": taken note of, not stored.
+        // Sent before the Watch heard of "Delete Everything": taken note of, not stored.
         if let wipedAt, s.startedAt <= wipedAt { return true }
         // False when it was already here, which is fine. If it is still in progress here, the live link finishes it first and the Watch sends it again.
         if model.receive(s), let stored = model.session(s.id) { finished(stored) }
-        return model.session(s.id) != nil && model.saveError == nil
+        return model.persist(s.id)
     }
     private func readHealth() {
         let now = healthSaver.state(on: model.profile?.saveToHealth == true)
@@ -156,7 +167,7 @@ final class PhoneServices {
     }
     private func saveToHealth() async {
         guard health == .on else { return }
-        await healthSaver.saveWaiting({ model.session($0) }, keeper: keeper)
+        await healthSaver.saveWaiting({ model.session($0) }, keeper: keeper, exercise: { model.exercise($0) })
     }
     private func keeper(_ s: Session) -> HealthKeeper {
         guard let k = live.keeper(s.id) else { return s.source == nil ? .phone : .watch }

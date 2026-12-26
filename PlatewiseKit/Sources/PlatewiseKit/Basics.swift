@@ -11,7 +11,8 @@ public func weekStart(_ t: Millis, calendar: Calendar = .current) -> Millis {
     var c = calendar; c.firstWeekday = 2
     let start = c.startOfDay(for: t.date)
     let back = (c.component(.weekday, from: start) + 5) % 7
-    return (c.date(byAdding: .day, value: -back, to: start) ?? start).ms
+    // startOfDay again: where clocks skip midnight, counting back from such a day lands at 01:00.
+    return c.startOfDay(for: c.date(byAdding: .day, value: -back, to: start) ?? start).ms
 }
 /// 75 becomes "1:15"; hours appear when needed.
 public func clockText(_ seconds: Double) -> String {
@@ -32,7 +33,10 @@ public func numText(_ v: Double) -> String {
     guard v.isFinite, abs(v) < 1e12 else { return "0" }
     let r = jsRound(v * 100) / 100
     if r == r.rounded() { return String(Int(r)) }
-    return String(format: "%.2f", r).replacingOccurrences(of: "0+$", with: "", options: .regularExpression)
+    // Trimmed by hand: a regular expression here was slow on screens that format thousands of weights.
+    var s = String(format: "%.2f", r)
+    while s.hasSuffix("0") { s.removeLast() }
+    return s
 }
 public func weightText(_ kg: Double, _ unit: WeightUnit) -> String { "\(numText(fromKg(kg, unit))) \(unit.rawValue)" }
 public enum SnapMode: Sendable { case nearest, down, up }
@@ -45,7 +49,14 @@ public func snapKg(_ kg: Double, _ unit: WeightUnit, step: Double, mode: SnapMod
 public func plateSizes(_ unit: WeightUnit) -> [Double] { unit == .lb ? [45, 35, 25, 10, 5, 2.5, 1.25] : [25, 20, 15, 10, 5, 2.5, 1.25, 0.5] }
 public func defaultBar(_ unit: WeightUnit) -> Double { unit == .lb ? 45 : 20 }
 /// Plates for one side, heaviest first (display units), and what cannot be loaded in total.
-public func platesPerSide(totalKg: Double, barKg: Double, unit: WeightUnit, smallestKg: Double = 0) -> (plates: [Double], leftover: Double) {
+/// With `owned` plates listed, only those are used.
+public func platesPerSide(totalKg: Double, barKg: Double, unit: WeightUnit, smallestKg: Double = 0, owned: [PlatePairs]? = nil) -> (plates: [Double], leftover: Double) {
+    if let owned, !owned.isEmpty {
+        let want = (unit == .kg ? max(0, totalKg - barKg) : max(0, totalKg - barKg) / kgPerLb) / 2
+        let best = sideLoads(owned, unit).last { $0.total <= want + 0.03 }
+        let short = want - (best?.total ?? 0)
+        return (best?.plates ?? [], short <= 0.03 ? 0 : jsRound(short * 200) / 100)
+    }
     var rem = fromKg(max(0, totalKg - barKg), unit) / 2
     var out: [Double] = []
     let least = fromKg(smallestKg, unit)

@@ -2,7 +2,7 @@ import SwiftUI
 import UIKit
 import PlatewiseKit
 
-private struct OpenSettingsButton: View {
+struct OpenSettingsButton: View {
     @Environment(\.openURL) private var openURL
 
     var body: some View {
@@ -95,7 +95,7 @@ struct SettingsHealthAnswers: View {
 
     var body: some View {
         if let p = model.profile, p.screeningAt > 0 {
-            Section("Health check") {
+            Section("Health Check") {
                 if nowMs() - p.screeningAt > 365 * dayMs {
                     Text("You last answered on \(p.screeningAt.date.formatted(date: .long, time: .omitted)). Check your answers again.")
                     Button("My answers are still right") { model.updateProfile { $0.screeningAt = nowMs() } }

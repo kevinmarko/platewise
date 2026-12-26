@@ -22,13 +22,19 @@ extension Coach {
             let n = ups.filter { $0.pain && cur.startedAt - $0.at <= K.painWindow }.count, name = lower(lib[id]?.name ?? "this exercise")
             refer.append(n >= K.painSessions
                 ? ReviewNote(kind: .refer, text: "You have flagged pain on \(name) in \(n) recent workouts. Swap it for another exercise and see a doctor or physio before you go back to it.", exerciseId: id)
-                : ReviewNote(kind: .watch, text: "You flagged pain on \(name). Next time starts lighter. If it comes back or does not settle, see a doctor or physio.", exerciseId: id))
+                : ReviewNote(kind: .watch, text: "You flagged pain on \(name). Next time starts \(lib[id]?.isCardio == true ? "shorter" : "lighter"). If it comes back or does not settle, see a doctor or physio.", exerciseId: id))
         }
         if sets == 0 { return refer.isEmpty ? [ReviewNote(kind: .next, text: "No sets were ticked off, so your next weights stay as they were.")] : Array(refer.prefix(maxNotes)) }
 
         // Records only count against an earlier workout with the same exercise.
         if !isDeload {
-            let old = currentBests(before, library: library), mine = currentBests([cur], library: library)
+            // Records are kept per exercise, so the rest of the history can be left out.
+            let wanted = Set(ids)
+            let related = before.compactMap { s -> Session? in
+                var s = s; s.exercises.removeAll { !wanted.contains($0.exerciseId) }
+                return s.exercises.isEmpty ? nil : s
+            }
+            let old = currentBests(related, library: library), mine = currentBests([cur], library: library)
             for id in ids where !hurt.contains(id) {
                 guard let ex = lib[id] else { continue }
                 func pair(_ kind: PersonalRecord.Kind) -> (a: PersonalRecord, b: PersonalRecord)? {
@@ -37,6 +43,14 @@ extension Coach {
                 }
                 func win(_ text: String) { wins.append(ReviewNote(kind: .win, text: text, exerciseId: id)) }
                 let timed = ex.measure == .seconds
+                if ex.isCardio {
+                    if let r = pair(.reps) { win("Longest \(lower(ex.name)) yet: \(clockText(r.a.value)), up from \(clockText(r.b.value)).") }
+                    else if let d = pair(.distance) {
+                        let u = Cardio.distanceUnit(ex, unit), new = Cardio.distanceText(d.a.value, u), old = Cardio.distanceText(d.b.value, u)
+                        if new != old { win("Farthest \(lower(ex.name)) yet: \(new), up from \(old).") }
+                    }
+                    continue
+                }
                 if let w = pair(.weight) { win("Heaviest \(lower(ex.name)) yet: \(setsText([w.a.reps], w.a.weightKg, ex, unit)), up from \(loadText(w.b.weightKg, ex, unit)).") }
                 else if let e = pair(.e1rm) { win("Best \(lower(ex.name)) set yet: \(setsText([e.a.reps], e.a.weightKg, ex, unit)). Your estimated one-rep max is now about \(roundInt(fromKg(e.a.value, unit))) \(unit.rawValue).") } // an estimate, so no decimals
                 else if ex.loading == .bodyweight || timed, let r = pair(.reps) { win("Most \(timed ? "seconds" : "reps") yet on \(lower(ex.name)): \(plain(r.a.value)), up from \(plain(r.b.value)).") }
@@ -51,7 +65,7 @@ extension Coach {
 
         if !isDeload && assessScreening(profile.screening).status != .refer {
             for se in cur.exercises {
-                guard let ex = lib[se.exerciseId], let t = se.target, !hurt.contains(ex.id), !next.contains(where: { $0.note.exerciseId == ex.id }), se.sets.contains(where: isHardSet) else { continue }
+                guard let ex = lib[se.exerciseId], !ex.isCardio, let t = se.target, !hurt.contains(ex.id), !next.contains(where: { $0.note.exerciseId == ex.id }), se.sets.contains(where: isHardSet) else { continue }
                 let streak = missStreak(performances(exposures(finished: all, ex.id)), repLo: t.repLo, rir: t.rir)
                 let rx = prescribe(RoutineExercise(id: se.id, exerciseId: ex.id, sets: t.sets, repLo: t.repLo, repHi: t.repHi, rir: t.rir, restSec: t.restSec), exercise: ex, sessions: all, profile: profile, now: now)
                 if streak >= K.stallMisses { watch.append(ReviewNote(kind: .watch, text: "\(ex.name) has been stuck for \(streak) workouts. \(rx.reason)", exerciseId: ex.id)); continue }

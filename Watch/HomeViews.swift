@@ -96,6 +96,7 @@ struct SummaryView: View {
                 Text(session.name).font(.headline)
                 row("Time", clockText(((session.endedAt ?? session.startedAt) - session.startedAt) / 1000))
                 row("Sets", "\(t.sets)")
+                if let cardio = model.cardioTotals(session) { row("Cardio", Cardio.totalsText(cardio, model.unit)) }
                 if t.volumeKg > 0 { row("Total weight", weightText(t.volumeKg, model.unit)) }
                 ForEach(Array((session.review ?? []).prefix(3).enumerated()), id: \.offset) { _, note in
                     Text(note.text).font(.footnote).foregroundStyle(.secondary)

@@ -8,6 +8,8 @@ public struct HowToGuide: Codable, Hashable, Sendable {
     /// Two steps: out to the far pose, then back. One step: a hold or a carry.
     public var steps: [String]
     public var mistakes: [String]
+    /// Cardio: one step that is kept up for minutes, not a hold.
+    public var ongoing: Bool?
 
     public var isHold: Bool { steps.count == 1 }
 }
@@ -72,7 +74,7 @@ public struct HowToWalkthrough: Hashable, Sendable {
         let cycle = template?.cycle == true
         if guide.isHold {
             // A cycle here is walking. Otherwise move into the far pose once and stay there.
-            add(cycle ? "Walk" : "Hold", guide.steps[0], 0, cycle ? 1 : 0.5, repeats: cycle)
+            add(guide.ongoing == true ? "Keep going" : cycle ? "Walk" : "Hold", guide.steps[0], 0, cycle ? 1 : 0.5, repeats: cycle)
         } else if guide.steps.count >= 2 {
             // A cycle's first pose change is the move; the rest of the loop brings it back and swaps sides.
             let turn = cycle ? 1 / Double(max(template?.poses.count ?? 2, 2)) : 0.5
@@ -100,5 +102,31 @@ public struct HowToWalkthrough: Hashable, Sendable {
             left -= chapter.seconds
         }
         return (max(0, chapters.count - 1), 0)
+    }
+}
+
+/// The words the Listen button reads, one utterance per line so there is a breath between them.
+public enum HowToSpeech {
+    /// The name, each step under the title it has on screen, then the mistakes.
+    /// Without a guide (an exercise you added), your own cues. Empty when there is nothing to say.
+    public static func lines(name: String, guide: HowToGuide?, template: MovementTemplate?, cues: [String] = []) -> [String] {
+        let body: [String]
+        if let guide {
+            var out = HowToWalkthrough(guide: guide, template: template).chapters.map { "\($0.title). \(sentence($0.text))" }
+            if !guide.mistakes.isEmpty {
+                out.append("Watch out for: " + guide.mistakes.map(sentence).joined(separator: " "))
+            }
+            body = out
+        } else {
+            body = cues.map(sentence).filter { !$0.isEmpty }
+        }
+        return body.isEmpty ? [] : [sentence(name)] + body
+    }
+
+    /// Ends in punctuation, so the voice stops there.
+    private static func sentence(_ text: String) -> String {
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard let last = trimmed.last else { return "" }
+        return ".!?".contains(last) ? trimmed : trimmed + "."
     }
 }

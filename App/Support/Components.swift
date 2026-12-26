@@ -1,20 +1,17 @@
 import SwiftUI
 import PlatewiseKit
 
-/// Big filled button. Use one per screen area.
+/// Big blue capsule for the main action. Use one per screen area.
 struct PrimaryButtonStyle: ButtonStyle {
-    @Environment(\.plateAccent) private var accent
     @Environment(\.isEnabled) private var enabled
-    /// True on a coloured band, where the button turns white (black for yellow).
-    var onBand = false
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(.headline)
             .multilineTextAlignment(.center)
-            .padding(.horizontal, 12)
+            .padding(.horizontal, 16)
             .frame(maxWidth: .infinity, minHeight: 54)
-            .foregroundStyle(onBand ? (accent == .yellow ? Color.white : Color.black) : Theme.onAccent(accent))
-            .background(onBand ? Theme.onAccent(accent) : Theme.plate(accent), in: RoundedRectangle(cornerRadius: 12))
+            .foregroundStyle(Color.white)
+            .background(Theme.action, in: RoundedRectangle(cornerRadius: 27))
             .opacity(enabled ? (configuration.isPressed ? 0.7 : 1) : 0.4)
     }
 }
@@ -24,30 +21,21 @@ struct SecondaryButtonStyle: ButtonStyle {
         configuration.label
             .font(.headline)
             .multilineTextAlignment(.center)
-            .padding(.horizontal, 12)
+            .padding(.horizontal, 16)
             .frame(maxWidth: .infinity, minHeight: 50)
             .foregroundStyle(.primary)
-            .background(Color(.secondarySystemFill), in: RoundedRectangle(cornerRadius: 12))
+            .background(Theme.field, in: RoundedRectangle(cornerRadius: 25))
             .opacity(enabled ? (configuration.isPressed ? 0.7 : 1) : 0.4)
     }
 }
-extension ButtonStyle where Self == PrimaryButtonStyle {
-    static var primary: PrimaryButtonStyle { PrimaryButtonStyle() }
-    static var primaryOnBand: PrimaryButtonStyle { PrimaryButtonStyle(onBand: true) }
-}
+extension ButtonStyle where Self == PrimaryButtonStyle { static var primary: PrimaryButtonStyle { PrimaryButtonStyle() } }
 extension ButtonStyle where Self == SecondaryButtonStyle { static var secondary: SecondaryButtonStyle { SecondaryButtonStyle() } }
 
-/// Full-width area in the accent colour. At most one per screen, at the top.
-struct Band<Content: View>: View {
-    @Environment(\.plateAccent) private var accent
-    @ViewBuilder var content: Content
+/// A section title between cards.
+struct SectionTitle: View {
+    let text: String
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) { content }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.horizontal, 16)
-            .padding(.vertical, 16)
-            .foregroundStyle(Theme.onAccent(accent))
-            .background(Theme.plate(accent))
+        Text(text).font(.title3.weight(.bold)).accessibilityAddTraits(.isHeader)
     }
 }
 
@@ -75,7 +63,7 @@ struct NumberStepper: View {
                 button("plus", "\(label), more", step)
             }
             .frame(minHeight: 54)
-            .background(Color(.secondarySystemFill), in: RoundedRectangle(cornerRadius: 12))
+            .background(Theme.field, in: RoundedRectangle(cornerRadius: 12))
         }
         .onAppear { text = numText(value) }
         .onChange(of: value) { _, new in if !typing { text = numText(new) } }
@@ -102,10 +90,11 @@ struct BarbellView: View {
     let barKg: Double
     let unit: WeightUnit
     var smallestPlateKg: Double = 0
+    var owned: [PlatePairs]? = nil
     var height: CGFloat = 104
 
     private struct Plate: Identifiable { let id: Int; let size: Double; let tall: CGFloat; let wide: CGFloat; let color: Color; let ink: Color }
-    private var load: (plates: [Double], leftover: Double) { platesPerSide(totalKg: weightKg, barKg: barKg, unit: unit, smallestKg: smallestPlateKg) }
+    private var load: (plates: [Double], leftover: Double) { platesPerSide(totalKg: weightKg, barKg: barKg, unit: unit, smallestKg: smallestPlateKg, owned: owned) }
 
     var body: some View {
         let u = height / 120
@@ -128,7 +117,8 @@ struct BarbellView: View {
     private func plate(_ p: Plate, _ u: CGFloat) -> some View {
         RoundedRectangle(cornerRadius: 3 * u)
             .fill(p.color)
-            .overlay { RoundedRectangle(cornerRadius: 3 * u).strokeBorder(Color.white.opacity(0.85), lineWidth: 1.5) }
+            // A white plate needs a gray edge, or it disappears into a light card.
+            .overlay { RoundedRectangle(cornerRadius: 3 * u).strokeBorder(p.color == Theme.plateWhite ? Theme.steel : Color.white.opacity(0.85), lineWidth: 1.5) }
             .frame(width: p.wide * u, height: p.tall * u)
             .overlay {
                 if p.wide >= 16 {
@@ -139,7 +129,9 @@ struct BarbellView: View {
     private func drawn(_ u: CGFloat) -> [Plate] { load.plates.enumerated().map { i, size in
         let s = spec(size); return Plate(id: i, size: size, tall: s.0, wide: s.1, color: s.2, ink: s.3)
     } }
-    private func spec(_ size: Double) -> (CGFloat, CGFloat, Color, Color) {
+    private func spec(_ stamped: Double) -> (CGFloat, CGFloat, Color, Color) {
+        // A plate listed in the other unit looks like the nearest usual one.
+        let size = plateSizes(unit).min { abs($0 - stamped) < abs($1 - stamped) } ?? stamped
         let red = Theme.plate(.red), blue = Theme.plate(.blue), yellow = Theme.plate(.yellow), green = Theme.plate(.green)
         if unit == .lb {
             switch size {
@@ -188,14 +180,17 @@ struct ChipColumns<Item: Hashable, Chip: View>: View {
     }
 }
 
-/// "3 sets of 8 at 135 lb", or the rep range when nothing is suggested yet.
+/// "3 sets, 8 reps, 135 lb", "1 set, 20 min", or the rep range when nothing is suggested yet.
 func liftText(_ re: RoutineExercise, _ ex: Exercise?, _ p: Prescription?, _ unit: WeightUnit) -> String {
     let reps = p?.reps ?? []
+    if ex?.isCardio == true {
+        return "\(plural(reps.isEmpty ? re.sets : reps.count, "set")), \(Cardio.targetText(reps.min() ?? re.repLo, reps.max() ?? re.repHi))"
+    }
     let sets = reps.isEmpty ? re.sets : reps.count
-    let amount = reps.isEmpty ? (re.repLo == re.repHi ? "\(re.repLo)" : "\(re.repLo) to \(re.repHi)") : (Set(reps).count == 1 ? "\(reps[0])" : reps.map { "\($0)" }.joined(separator: ", "))
-    let link = Set(reps).count > 1 ? ":" : " of"
-    var out = "\(plural(sets, "set"))\(link) \(amount)\(ex?.measure == .seconds ? " seconds" : "")"
-    if ex?.loading == .bodyweight { if let kg = p?.weightKg, kg > 0 { out += " with \(weightText(kg, unit)) added" } }
-    else if let kg = p?.weightKg { out += " at \(weightText(kg, unit))\(ex?.loading == .perHand ? " in each hand" : "")" }
+    let amount = reps.isEmpty ? (re.repLo == re.repHi ? "\(re.repLo)" : "\(re.repLo) to \(re.repHi)") : (Set(reps).count == 1 ? "\(reps[0])" : reps.map { "\($0)" }.joined(separator: "/"))
+    var out = "\(plural(sets, "set")), \(amount) \(ex?.measure == .seconds ? "seconds" : "reps")"
+    if ex?.loading == .bodyweight { if let kg = p?.weightKg, kg > 0 { out += ", +\(weightText(kg, unit))" } }
+    else if let kg = p?.weightKg { out += ", \(weightText(kg, unit))\(ex?.loading == .perHand ? " each hand" : "")" }
     return out
+
 }

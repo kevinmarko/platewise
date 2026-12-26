@@ -38,7 +38,7 @@ struct RoutineEditor: View {
                 ContentUnavailableView("Routine not found", systemImage: "list.bullet.rectangle")
             }
         }
-        .navigationTitle("Edit routine")
+        .navigationTitle("Edit Routine")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .primaryAction) { shareButton }
@@ -54,7 +54,7 @@ struct RoutineEditor: View {
     @ViewBuilder private var shareButton: some View {
         if let routine = model.routine(id), routine.days.contains(where: { !$0.exercises.isEmpty }) {
             ShareLink(item: RoutineText.share(routine, library: model.library)) { Image(systemName: "square.and.arrow.up") }
-                .accessibilityLabel("Share routine")
+                .accessibilityLabel("Share Routine")
         }
     }
 
@@ -70,32 +70,36 @@ struct RoutineEditor: View {
 
     private func list(_ routine: Routine) -> some View {
         List {
-            Section("Routine name") {
-                RoutineNameField(label: "Routine name", value: routine.name) { name in rename(name) }
-                    .font(.plate(.title3))
-            }
-            ForEach(routine.days) { day in
-                workoutSection(routine, day)
-            }
-            Section {
-                Button {
-                    model.addWorkout(routineId: id)
-                } label: {
-                    Label("Add another workout", systemImage: "plus").frame(minHeight: 44)
+            Group {
+                Section("Routine Name") {
+                    RoutineNameField(label: "Routine Name", value: routine.name) { name in rename(name) }
+                        .font(.plate(.title3))
                 }
-                .foregroundStyle(.secondary)
-            }
-            if let reasons = routine.rationale, !reasons.isEmpty {
-                Section("Why this routine") {
-                    ForEach(Array(reasons.enumerated()), id: \.offset) { item in Text(item.element) }
+                ForEach(routine.days) { day in
+                    workoutSection(routine, day)
+                }
+                Section {
+                    Button {
+                        model.addWorkout(routineId: id)
+                    } label: {
+                        Label("Add Another Workout", systemImage: "plus").frame(minHeight: 44)
+                    }
+                    .foregroundStyle(.secondary)
+                }
+                if let reasons = routine.rationale, !reasons.isEmpty {
+                    Section("Why This Routine") {
+                        ForEach(Array(reasons.enumerated()), id: \.offset) { item in Text(item.element) }
+                    }
+                }
+                Section {
+                    DisclosureGroup("Balance", isExpanded: $showBalance) {
+                        if showBalance { RoutineBalance(routine: routine) }
+                    }
                 }
             }
-            Section {
-                DisclosureGroup("Balance", isExpanded: $showBalance) {
-                    if showBalance { RoutineBalance(routine: routine) }
-                }
-            }
+            .listRowBackground(Theme.card)
         }
+        .appScreen()
         .listStyle(.insetGrouped)
     }
 
@@ -114,8 +118,9 @@ struct RoutineEditor: View {
             Button {
                 sheet = .add(day: day.id)
             } label: {
-                Label("Add exercises", systemImage: "plus").font(.headline).frame(minHeight: 44)
+                Label("Add Exercises", systemImage: "plus")
             }
+            .buttonStyle(.primary)
             if !single && !day.exercises.isEmpty {
                 Button {
                     start(day.id)
@@ -125,7 +130,7 @@ struct RoutineEditor: View {
             }
         } header: {
             if !day.exercises.isEmpty {
-                Text("\(plural(day.exercises.count, "exercise")), about \(Coach.estimateMinutes(day.exercises)) min")
+                Text("\(plural(day.exercises.count, "exercise")), about \(model.estimateMinutes(day.exercises)) min")
                     .textCase(nil)
             }
         }
@@ -140,13 +145,13 @@ struct RoutineEditor: View {
             .font(.plate(.headline))
             Menu {
                 if index > 0 {
-                    Button { moveWorkout(day.id, by: -1) } label: { Label("Move workout up", systemImage: "arrow.up") }
+                    Button { moveWorkout(day.id, by: -1) } label: { Label("Move Workout Up", systemImage: "arrow.up") }
                 }
                 if index < routine.days.count - 1 {
-                    Button { moveWorkout(day.id, by: 1) } label: { Label("Move workout down", systemImage: "arrow.down") }
+                    Button { moveWorkout(day.id, by: 1) } label: { Label("Move Workout Down", systemImage: "arrow.down") }
                 }
-                Button { duplicateWorkout(day.id) } label: { Label("Duplicate workout", systemImage: "plus.square.on.square") }
-                Button(role: .destructive) { deleteWorkout(day.id) } label: { Label("Delete workout", systemImage: "trash") }
+                Button { duplicateWorkout(day.id) } label: { Label("Duplicate Workout", systemImage: "plus.square.on.square") }
+                Button(role: .destructive) { deleteWorkout(day.id) } label: { Label("Delete Workout", systemImage: "trash") }
             } label: {
                 Image(systemName: "ellipsis.circle").frame(width: 44, height: 44).contentShape(Rectangle())
             }
@@ -170,7 +175,7 @@ struct RoutineEditor: View {
             Button { sheet = .swap(day: day.id, entry: entry.id) } label: { Label("Swap", systemImage: "arrow.left.arrow.right") }
                 .tint(Theme.steel)
         }
-        .accessibilityAction(named: "Swap exercise") { sheet = .swap(day: day.id, entry: entry.id) }
+        .accessibilityAction(named: "Swap Exercise") { sheet = .swap(day: day.id, entry: entry.id) }
         .accessibilityAction(named: "Remove") { remove(day.id, entry.id) }
     }
 
@@ -182,7 +187,7 @@ struct RoutineEditor: View {
                     .buttonStyle(.primary)
                     .padding(.horizontal, 16)
                     .padding(.vertical, 8)
-                    .background(Color(.systemBackground))
+                    .background(Theme.background)
             }
         }
     }
@@ -206,7 +211,7 @@ struct RoutineEditor: View {
                              onPick: { next in swap(day, entry, to: next); sheet = nil },
                              onSearch: { sheet = .search(day: day, entry: entry) })
         case .search(let day, let entry):
-            ExercisePicker(title: "Swap exercise", multi: false) { list in
+            ExercisePicker(title: "Swap Exercise", multi: false) { list in
                 if let next = list.first { swap(day, entry, to: next) }
             }
         }
@@ -260,9 +265,15 @@ struct RoutineEditor: View {
         let old = entryValue(dayId, entryId).flatMap { model.exercise($0.exerciseId) }
         changeDay(dayId) { day in
             guard let i = day.exercises.firstIndex(where: { $0.id == entryId }) else { return }
-            // Reps and seconds are not interchangeable, so the range resets when the kind changes.
-            if (old?.measure ?? .reps) != next.measure {
+            // Reps, seconds and minutes of cardio are not interchangeable, so the range resets when the kind changes.
+            let same: Bool = old.map { $0.countsLike(next) } ?? (next.measure == .reps)
+            if !same {
                 let fresh = RoutineLogic.newExercise(next)
+                if old?.isCardio == true || next.isCardio {
+                    day.exercises[i].sets = fresh.sets
+                    day.exercises[i].rir = fresh.rir
+                    day.exercises[i].restSec = fresh.restSec
+                }
                 day.exercises[i].repLo = fresh.repLo
                 day.exercises[i].repHi = fresh.repHi
             }
@@ -274,8 +285,11 @@ struct RoutineEditor: View {
         guard let source = entryValue(dayId, entryId),
               let before = model.routine(id)?.days.first(where: { $0.id == dayId })?.exercises else { return }
         let measure = model.exercise(source.exerciseId)?.measure ?? .reps
+        let cardio = model.exercise(source.exerciseId)?.isCardio == true
         changeDay(dayId) { day in
             for k in day.exercises.indices {
+                // Four sets of lifting are not four runs, and the other way round.
+                guard (model.exercise(day.exercises[k].exerciseId)?.isCardio == true) == cardio else { continue }
                 day.exercises[k].sets = source.sets
                 day.exercises[k].rir = source.rir
                 day.exercises[k].restSec = source.restSec
@@ -368,22 +382,22 @@ private struct RoutineExerciseRow: View {
     let startsSuperset: Bool
 
     var body: some View {
-        let layout = typeSize.isAccessibilitySize
-            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6))
-            : AnyLayout(HStackLayout(alignment: .center, spacing: 12))
         HStack(spacing: 10) {
             if inSuperset {
-                Capsule().fill(Theme.plate(accent)).frame(width: 4)
+                Capsule().fill(Theme.mark(accent)).frame(width: 4)
             }
-            layout {
-                VStack(alignment: .leading, spacing: 2) {
-                    if startsSuperset { Text("Superset").font(.caption.weight(.bold)) }
-                    Text(exercise?.name ?? "Removed exercise").font(.headline)
-                    Text(detail).font(.subheadline).foregroundStyle(.secondary).lineLimit(2)
+            if let exercise, !typeSize.isAccessibilitySize {
+                MovementThumbnail(exerciseId: exercise.id)
+            }
+            VStack(alignment: .leading, spacing: 2) {
+                if startsSuperset { Text("Superset").font(.caption.weight(.bold)) }
+                Text(exercise?.name ?? "Removed exercise").font(.headline)
+                Text(detail).font(.subheadline).foregroundStyle(.secondary)
+                if let note = entry.note, !note.isEmpty {
+                    Text(note).font(.subheadline).foregroundStyle(.secondary).lineLimit(2)
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                Text(target).font(.plate(.title3)).monospacedDigit()
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
         .frame(minHeight: 44)
         .contentShape(Rectangle())
@@ -393,13 +407,14 @@ private struct RoutineExerciseRow: View {
     }
 
     private var timed: Bool { exercise?.measure == .seconds }
-    private var target: String { "\(entry.sets) × \(rangeText(entry, joiner: "–"))\(timed ? " s" : "")" }
+    /// "4 sets, 8 to 12 reps, 90 sec rest"
     private var detail: String {
-        if let note = entry.note, !note.isEmpty { return note }
-        return "\(entry.restSec) s rest"
+        if exercise?.isCardio == true { return "\(plural(entry.sets, "set")), \(Cardio.targetText(entry.repLo, entry.repHi)), \(entry.restSec) sec rest" }
+        return "\(plural(entry.sets, "set")), \(rangeText(entry, joiner: " to ")) \(timed ? "seconds" : "reps"), \(entry.restSec) sec rest"
     }
     private var spoken: String {
-        var out = "\(exercise?.name ?? "Removed exercise"), \(plural(entry.sets, "set")) of \(rangeText(entry, joiner: " to ")) \(timed ? "seconds" : "reps"), \(entry.restSec) seconds rest"
+        let amount = exercise?.isCardio == true ? Cardio.targetText(entry.repLo, entry.repHi) : "\(rangeText(entry, joiner: " to ")) \(timed ? "seconds" : "reps")"
+        var out = "\(exercise?.name ?? "Removed exercise"), \(plural(entry.sets, "set")) of \(amount), \(entry.restSec) seconds rest"
         if inSuperset { out += ", in a superset" }
         if let note = entry.note, !note.isEmpty { out += ". \(note)" }
         return out
@@ -429,12 +444,16 @@ private struct RoutineExerciseSheet: View {
         let index = list.firstIndex { $0.id == entryId }
         NavigationStack {
             Form {
-                if let index {
-                    amounts(list[index])
-                    more(list, index)
-                    actions(list[index])
+                Group {
+                    if let index {
+                        amounts(list[index])
+                        more(list, index)
+                        actions(list[index])
+                    }
                 }
+                .listRowBackground(Theme.card)
             }
+            .appScreen()
             .navigationTitle(index.map { model.name(list[$0].exerciseId) } ?? "Exercise")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
@@ -443,6 +462,7 @@ private struct RoutineExerciseSheet: View {
     }
 
     private func amounts(_ entry: RoutineExercise) -> some View {
+        let cardio = model.exercise(entry.exerciseId)?.isCardio == true
         let timed = model.exercise(entry.exerciseId)?.measure == .seconds
         let word = timed ? "seconds" : "reps"
         let step = timed ? 5 : 1
@@ -453,12 +473,22 @@ private struct RoutineExerciseSheet: View {
             Stepper(value: binding(\.sets, entry), in: 1...max(10, entry.sets)) {
                 value("Sets", "\(entry.sets)")
             }
-            // Each end is bounded by the other, which keeps low at or under high.
-            Stepper(value: binding(\.repLo, entry), in: 1...lowTop, step: step) {
-                value("Fewest \(word)", "\(entry.repLo)")
-            }
-            Stepper(value: binding(\.repHi, entry), in: highBottom...max(cap, highBottom, entry.repHi), step: step) {
-                value("Most \(word)", "\(entry.repHi)")
+            if cardio {
+                Stepper {
+                    value("Time", Cardio.targetText(entry.repLo, entry.repHi))
+                } onIncrement: {
+                    nudgeTime(entry, by: 1)
+                } onDecrement: {
+                    nudgeTime(entry, by: -1)
+                }
+            } else {
+                // Each end is bounded by the other, which keeps low at or under high.
+                Stepper(value: binding(\.repLo, entry), in: 1...lowTop, step: step) {
+                    value("Fewest \(word)", "\(entry.repLo)")
+                }
+                Stepper(value: binding(\.repHi, entry), in: highBottom...max(cap, highBottom, entry.repHi), step: step) {
+                    value("Most \(word)", "\(entry.repHi)")
+                }
             }
             Stepper(value: binding(\.restSec, entry), in: 0...max(600, entry.restSec), step: 15) {
                 value("Rest", "\(entry.restSec) s")
@@ -474,12 +504,14 @@ private struct RoutineExerciseSheet: View {
         let entry = list[index]
         return Section {
             DisclosureGroup("More", isExpanded: $showMore) {
-                Stepper(value: binding(\.rir, entry), in: 0...max(5, entry.rir)) {
-                    value("Reps in reserve", "\(entry.rir)")
+                if model.exercise(entry.exerciseId)?.isCardio != true {
+                    Stepper(value: binding(\.rir, entry), in: 0...max(5, entry.rir)) {
+                        value("Reps in reserve", "\(entry.rir)")
+                    }
+                    Text("How many more good reps you could do when you stop a set.")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
                 }
-                Text("How many more good reps you could do when you stop a set.")
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
                 TextField("Note", text: note(entry), axis: .vertical)
                     .lineLimit(1...4)
                 if index + 1 < list.count {
@@ -501,7 +533,7 @@ private struct RoutineExerciseSheet: View {
 
     private func actions(_ entry: RoutineExercise) -> some View {
         Section {
-            Button(action: onSwap) { Label("Swap exercise", systemImage: "arrow.left.arrow.right") }
+            Button(action: onSwap) { Label("Swap Exercise", systemImage: "arrow.left.arrow.right") }
             if model.exercise(entry.exerciseId) != nil {
                 NavigationLink {
                     ExerciseDetailView(id: entry.exerciseId)
@@ -509,7 +541,7 @@ private struct RoutineExerciseSheet: View {
                     Label("Exercise details", systemImage: "info.circle")
                 }
             }
-            Button(role: .destructive, action: onRemove) { Label("Remove exercise", systemImage: "trash") }
+            Button(role: .destructive, action: onRemove) { Label("Remove Exercise", systemImage: "trash") }
         }
     }
 
@@ -519,6 +551,10 @@ private struct RoutineExerciseSheet: View {
                   let i = routine.days[d].exercises.firstIndex(where: { $0.id == entryId }) else { return }
             edit(&routine.days[d].exercises[i])
         }
+    }
+    private func nudgeTime(_ entry: RoutineExercise, by presses: Int) {
+        let time = max(15, Cardio.nudge(entry.repHi, by: presses))
+        change { $0.repLo = time; $0.repHi = time }
     }
     private func binding(_ key: WritableKeyPath<RoutineExercise, Int>, _ entry: RoutineExercise) -> Binding<Int> {
         Binding<Int>(get: { entry[keyPath: key] }, set: { new in change { $0[keyPath: key] = new } })
@@ -555,27 +591,31 @@ private struct RoutineSwapSheet: View {
         let options = self.options
         NavigationStack {
             List {
-                Section("Closest swaps") {
-                    if options.isEmpty {
-                        Text("No close swap for this one with your equipment.").foregroundStyle(.secondary)
-                    }
-                    ForEach(options, id: \.exercise.id) { option in
-                        Button { onPick(option.exercise) } label: {
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(option.exercise.name).font(.headline)
-                                Text(option.why).font(.subheadline).foregroundStyle(.secondary)
-                            }
-                            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-                            .contentShape(Rectangle())
+                Group {
+                    Section("Closest Swaps") {
+                        if options.isEmpty {
+                            Text("No close swap for this one with your equipment.").foregroundStyle(.secondary)
                         }
-                        .buttonStyle(.plain)
+                        ForEach(options, id: \.exercise.id) { option in
+                            Button { onPick(option.exercise) } label: {
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(option.exercise.name).font(.headline)
+                                    Text(option.why).font(.subheadline).foregroundStyle(.secondary)
+                                }
+                                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                                .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+                    Section {
+                        Button(action: onSearch) { Label("Search all exercises", systemImage: "magnifyingglass") }
                     }
                 }
-                Section {
-                    Button(action: onSearch) { Label("Search all exercises", systemImage: "magnifyingglass") }
-                }
+                .listRowBackground(Theme.card)
             }
-            .navigationTitle("Swap exercise")
+            .appScreen()
+            .navigationTitle("Swap Exercise")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } } }
         }

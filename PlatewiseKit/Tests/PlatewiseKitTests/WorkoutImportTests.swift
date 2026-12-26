@@ -92,13 +92,13 @@ final class WorkoutImportTests: XCTestCase {
         "Full Body 1","8 Jun 2026, 20:13","8 Jun 2026, 21:22","","Pull Up",,"",0,"failure",,8,,,
         "Full Body 1","8 Jun 2026, 20:13","8 Jun 2026, 21:22","","Treadmill",,"",0,"normal",,,1.5,,
         """)
-        XCTAssertEqual(f.source, .hevy); XCTAssertFalse(f.unitAssumed); XCTAssertEqual(f.skippedRows, 1)
+        XCTAssertEqual(f.source, .hevy); XCTAssertFalse(f.unitAssumed); XCTAssertEqual(f.skippedRows, 0)
         let w = f.workouts[0]
         XCTAssertEqual(w.end - w.start, 69 * 60_000)
         XCTAssertEqual(w.blocks[0].sets.map(\.type), [.warmup, .drop]); XCTAssertEqual(w.blocks[0].sets[1].rir, 4)
         XCTAssertEqual(w.blocks[2].sets[0].type, .failure); XCTAssertEqual(w.blocks[2].sets[0].weightKg, 0)
         let plan = model().planImport(f)
-        XCTAssertEqual(Set(plan.names.compactMap(\.matched)), ["barbell-back-squat", "side-plank", "pull-up"])
+        XCTAssertEqual(Set(plan.names.compactMap(\.matched)), ["barbell-back-squat", "side-plank", "pull-up", "treadmill-run"])
     } }
 
     func testDateFormats() throws {
@@ -159,9 +159,21 @@ final class WorkoutImportTests: XCTestCase {
         DemoData.seed(m, now: now)
         XCTAssertEqual(m.routines.map(\.name).sorted(), [DemoData.lowerName, DemoData.upperName])
         XCTAssertEqual(m.sessions.count, DemoData.weeks * 3)
+        // The screen tests rely on a second place that is not the current one, and on measurements to chart.
+        XCTAssertEqual(m.places.map(\.name), ["Gym", "Home"])
+        XCTAssertEqual(m.currentPlace?.name, "Gym")
+        XCTAssertEqual(m.profile?.equipment, Equipment.allCases)
+        XCTAssertEqual(m.measurements(.waist).count, 6)
         XCTAssertTrue(m.sessions.allSatisfy { $0.endedAt! < now && $0.exercises.allSatisfy { m.exercise($0.exerciseId) != nil } })
         XCTAssertGreaterThan(m.sessions.first!.startedAt - m.sessions.last!.startedAt, 60 * dayMs)
         XCTAssertNotNil(m.todayRoutine); XCTAssertNil(m.active)
         XCTAssertNotNil(m.todayRoutine.flatMap { m.prescription($0.days[0].exercises[0])?.weightKg })
+        // What the newer screens show in the screen tests.
+        XCTAssertNotNil(m.nextTrainingDayLine(now: now.date))
+        XCTAssertEqual(m.profile?.maxHeartRate, 180)
+        XCTAssertTrue(m.sessions.allSatisfy { s in s.heartZones.map { $0.below >= 0 && $0.total == Int((s.endedAt! - s.startedAt) / 1000) } == true })
+        XCTAssertFalse(Recovery.recovering(m.muscleRecovery(now: now)).isEmpty)
+        XCTAssertTrue(m.comparison(m.sessions[0]).allSatisfy { $0.before != nil })
+        XCTAssertTrue(TrainingDays.reminders(m.profile).isEmpty, "nothing that would ask for permission")
     } }
 }

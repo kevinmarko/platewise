@@ -10,16 +10,22 @@ struct ProgressScreen: View {
     var body: some View {
         NavigationStack {
             List {
-                if model.sessions.isEmpty {
-                    empty
-                } else {
-                    ProgressVolumeSection(firstWeek: summary.firstWeek)
-                    ProgressStrengthSection(lifts: summary.lifts)
-                    ProgressWeeksSection(weeks: summary.weeks, goal: model.profile?.daysPerWeek ?? 3)
-                    ProgressRecordsSection(records: summary.recent)
+                Group {
+                    ProgressRecoverySection()
+                    if model.sessions.isEmpty {
+                        empty
+                    } else {
+                        ProgressReviewSection()
+                        ProgressVolumeSection(firstWeek: summary.firstWeek)
+                        ProgressStrengthSection(lifts: summary.lifts)
+                        ProgressWeeksSection(weeks: summary.weeks, goal: model.profile?.daysPerWeek ?? 3)
+                        ProgressRecordsSection(records: summary.recent)
+                    }
+                    ProgressBodySection()
                 }
-                ProgressBodySection()
+                .listRowBackground(Theme.card)
             }
+            .appScreen()
             .listStyle(.insetGrouped)
             .scrollDismissesKeyboard(.interactively)
             .navigationTitle("Progress")
@@ -35,7 +41,7 @@ struct ProgressScreen: View {
 
     private var empty: some View {
         ContentUnavailableView {
-            Label("Nothing to chart yet", systemImage: "chart.line.uptrend.xyaxis")
+            Label("Nothing to Chart Yet", systemImage: "chart.line.uptrend.xyaxis")
         } description: {
             Text("After your first workout you will see sets per muscle, your estimated 1-rep max for each lift, workouts per week and records.")
         } actions: {

@@ -80,8 +80,8 @@ final class HowToTests: XCTestCase {
 
     /// Exercises without a drawing still get all their steps, with a still figure.
     func testGuideWithoutADrawing() throws {
-        XCTAssertNil(movements.template(for: "pec-deck"))
-        let guide = try XCTUnwrap(guides["pec-deck"])
+        XCTAssertNil(movements.template(for: "band-pull-apart"))
+        let guide = try XCTUnwrap(guides["band-pull-apart"])
         let walk = HowToWalkthrough(guide: guide, template: nil)
         XCTAssertEqual(walk.chapters.count, 3)
         XCTAssertTrue(walk.chapters.allSatisfy { $0.motion == 0 && $0.seconds >= 3 })

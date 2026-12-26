@@ -37,7 +37,7 @@ public struct WidgetSnapshot: Codable, Equatable, Sendable {
     public var workouts: [Millis]
     public var accent: Accent
 
-    public init(ready: Bool, next: Next? = nil, held: Bool = false, active: Active? = nil, weeklyGoal: Int = 3, workouts: [Millis] = [], accent: Accent = .red) {
+    public init(ready: Bool, next: Next? = nil, held: Bool = false, active: Active? = nil, weeklyGoal: Int = 3, workouts: [Millis] = [], accent: Accent = .lime) {
         self.ready = ready; self.next = next; self.held = held; self.active = active; self.weeklyGoal = weeklyGoal; self.workouts = workouts; self.accent = accent
     }
 
@@ -78,11 +78,11 @@ public extension AppModel {
         var next: WidgetSnapshot.Next?
         if let r = todayRoutine, let d = RoutineLogic.nextDay(r, sessions: sessions), !d.exercises.isEmpty {
             next = .init(routineId: r.id, dayId: d.id, title: r.title(of: d), routineName: r.name,
-                         exercises: d.exercises.map { name($0.exerciseId) }, minutes: Coach.estimateMinutes(d.exercises))
+                         exercises: d.exercises.map { name($0.exerciseId) }, minutes: estimateMinutes(d.exercises))
         }
         return WidgetSnapshot(ready: true, next: next, held: todayRoutineHeld,
                               active: active.map { .init(name: $0.name, startedAt: $0.startedAt) },
-                              weeklyGoal: p.daysPerWeek, workouts: sessions.prefix(30).map(\.startedAt), accent: p.accent ?? .red)
+                              weeklyGoal: p.daysPerWeek, workouts: sessions.prefix(30).map(\.startedAt), accent: p.accent ?? .lime)
     }
     /// True when Today has a ready-made routine that the health answers hold back.
     var todayRoutineHeld: Bool { routine(profile?.activeRoutineId)?.coachId != nil && screening?.status == .refer }

@@ -33,16 +33,16 @@ extension Coach {
     private struct RecordKey: Hashable { var exerciseId: String; var kind: PersonalRecord.Kind }
     private static func walk(_ sessions: [Session], _ library: [Exercise]) -> (events: [PersonalRecord], best: [PersonalRecord]) {
         // Numbers on assisted machines and bands do not mean more work; timed and bodyweight sets have no one-rep max.
-        let lib = byId(library).mapValues { ex -> (noLoad: Bool, noMax: Bool) in
-            let noLoad = isAssisted(ex) || isBand(ex)
-            return (noLoad, noLoad || ex.measure == .seconds || ex.loading == .bodyweight)
+        let lib = byId(library).mapValues { ex -> (noLoad: Bool, noMax: Bool, cardio: Bool) in
+            let noLoad = isAssisted(ex) || isBand(ex) || ex.isCardio
+            return (noLoad, noLoad || ex.measure == .seconds || ex.loading == .bodyweight, ex.isCardio)
         }
         var best = OrderedMap<RecordKey, PersonalRecord>(), events: [PersonalRecord] = []
         for s in finished(sessions).reversed() {
             var day = OrderedMap<RecordKey, PersonalRecord>()
             for se in s.exercises {
-                let info = lib[se.exerciseId] ?? (false, false)
-                for x in se.sets where isHardSet(x) && x.reps >= 1 {
+                let info = lib[se.exerciseId] ?? (false, false, false)
+                for x in se.sets where isHardSet(x) && (x.reps >= 1 || info.cardio) {
                     func offer(_ kind: PersonalRecord.Kind, _ value: Double?) {
                         guard let v = value, v != 0 else { return }
                         let key = RecordKey(exerciseId: se.exerciseId, kind: kind)
@@ -52,6 +52,8 @@ extension Coach {
                     offer(.e1rm, info.noMax ? nil : e1rm(weightKg: x.weightKg, reps: x.reps))
                     offer(.weight, info.noLoad ? nil : x.weightKg)
                     offer(.reps, Double(x.reps))
+                    // Longest and farthest. Which pace was better depends on the distance, so pace is not a record.
+                    offer(.distance, info.cardio ? x.distanceM : nil)
                 }
             }
             for (key, r) in day.entries {
@@ -70,8 +72,9 @@ extension Coach {
 
     // MARK: Routines
     /// Rough minutes a workout takes: work, rest, changeovers and ramp-up for heavy lifts.
-    public static func estimateMinutes(_ ex: [RoutineExercise]) -> Int {
-        func work(_ e: RoutineExercise) -> Double { min(K.Time.maxSet, (Double(e.repLo + e.repHi) / 2) * K.Time.perRep) }
+    public static func estimateMinutes(_ ex: [RoutineExercise], exercise: (String) -> Exercise? = { _ in nil }) -> Int {
+        let cardio = Set(ex.map(\.exerciseId).filter { exercise($0)?.isCardio == true })
+        func work(_ e: RoutineExercise) -> Double { cardio.contains(e.exerciseId) ? Double(e.repLo + e.repHi) / 2 : min(K.Time.maxSet, (Double(e.repLo + e.repHi) / 2) * K.Time.perRep) }
         var sec = 0.0, seen = Set<String>()
         for e in ex {
             sec += K.Time.changeover + (e.restSec >= K.heavyRest ? K.Time.heavyWarmup : 0)
@@ -106,7 +109,9 @@ extension Coach {
             }
             for m in today { days[m, default: 0] += 1 }
         }
-        let filled = r.days.filter { !$0.exercises.isEmpty }
+        // The hints are about lifting. A day of cardio is neither missing exercises nor a day that trains a muscle.
+        let filled = r.days.filter { d in d.exercises.contains { lib[$0.exerciseId]?.isCardio != true } }
+        if filled.isEmpty && r.days.contains(where: { !$0.exercises.isEmpty }) { return [] }
         if filled.isEmpty { return [RoutineHint(level: .info, text: "Add a few exercises to get started.")] }
         var out: [RoutineHint] = []
         func say(_ level: RoutineHint.Level, _ text: String) { out.append(RoutineHint(level: level, text: capitalized(text))) }

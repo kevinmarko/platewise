@@ -18,12 +18,15 @@ struct TodayExerciseRow: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.top, 4)
         } label: {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(item.exercise?.name ?? "Removed exercise").foregroundStyle(Color.primary)
-                Text(item.line).font(.subheadline).foregroundStyle(Color.secondary)
+            HStack(spacing: 12) {
+                if let ex = item.exercise { MovementThumbnail(exerciseId: ex.id) }
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(item.exercise?.name ?? "Removed exercise").font(.headline).foregroundStyle(Color.primary)
+                    Text(item.line).font(.subheadline).foregroundStyle(Color.secondary)
+                }
             }
             .multilineTextAlignment(.leading)
-            .frame(minHeight: 44)
+            .frame(minHeight: 52)
         }
         .padding(.vertical, 6)
     }
@@ -41,16 +44,18 @@ struct TodayLighterWeek: View {
         if let until = model.profile?.deloadUntil, until > nowMs() {
             VStack(alignment: .leading, spacing: 12) {
                 Text("You are in a lighter week until \(until.date.formatted(.dateTime.month(.abbreviated).day())).")
-                Button("End it early") { model.updateProfile { $0.deloadUntil = nil } }.buttonStyle(.secondary)
+                Button("End It Early") { model.updateProfile { $0.deloadUntil = nil } }.buttonStyle(.secondary)
             }
+            .card()
         } else if let advice = model.deloadAdvice {
             VStack(alignment: .leading, spacing: 12) {
-                Text("Time for a lighter week?").font(.plate(.headline)).accessibilityAddTraits(.isHeader)
+                SectionTitle(text: "Time for a Lighter Week?")
                 Text(advice.reason)
-                Button("Take a lighter week", action: take).buttonStyle(.secondary)
-                Button("Not now") { model.updateProfile { $0.deloadSnoozedAt = nowMs() } }
+                Button("Take a Lighter Week", action: take).buttonStyle(.secondary)
+                Button("Not Now") { model.updateProfile { $0.deloadSnoozedAt = nowMs() } }
                     .frame(maxWidth: .infinity, minHeight: 44)
             }
+            .card()
         }
     }
 
@@ -62,9 +67,10 @@ struct TodayLighterWeek: View {
     }
 }
 
-/// Monday to Sunday, with a mark on the days trained.
+/// Monday to Sunday as circles. A trained day fills with the highlight.
 struct TodayWeek: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.plateAccent) private var accent
 
     private var days: [Date] {
         let monday = weekStart(nowMs()).date
@@ -72,40 +78,49 @@ struct TodayWeek: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Text("This week").font(.plate(.headline)).accessibilityAddTraits(.isHeader)
-            HStack(spacing: 0) {
-                ForEach(days, id: \.self) { (date: Date) in cell(date) }
+        VStack(alignment: .leading, spacing: 8) {
+            SectionTitle(text: "This Week")
+            VStack(alignment: .leading, spacing: 12) {
+                HStack(spacing: 4) {
+                    ForEach(days, id: \.self) { (date: Date) in cell(date) }
+                }
+                .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+                Text(summary).font(.subheadline).foregroundStyle(.secondary)
             }
-            .dynamicTypeSize(...DynamicTypeSize.accessibility1)
-            Text(summary)
+            .card()
         }
     }
 
+    /// History is newest first, so this stops at Monday instead of reading all of it.
+    private var thisWeek: ArraySlice<Session> {
+        let monday = weekStart(nowMs())
+        return model.sessions.prefix { $0.startedAt >= monday }
+    }
+
     private func trained(_ date: Date) -> Bool {
-        model.sessions.contains { Calendar.current.isDate($0.startedAt.date, inSameDayAs: date) }
+        thisWeek.contains { Calendar.current.isDate($0.startedAt.date, inSameDayAs: date) }
     }
 
     private func cell(_ date: Date) -> some View {
         let done = trained(date)
         let today = Calendar.current.isDateInToday(date)
-        return VStack(spacing: 6) {
-            Text(date.formatted(.dateTime.weekday(.narrow)))
-                .font(.subheadline.weight(today ? .heavy : .regular))
-                .underline(today)
-            Image(systemName: done ? "checkmark.circle.fill" : "circle")
-                .font(.title3)
-                .foregroundStyle(done ? Color.primary : Color.secondary)
-        }
-        .frame(maxWidth: .infinity)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(date.formatted(.dateTime.weekday(.wide)))\(today ? ", today" : ""): \(done ? "workout done" : "no workout")")
+        return Text(date.formatted(.dateTime.weekday(.narrow)))
+            .font(.subheadline.weight(done || today ? .heavy : .regular))
+            .foregroundStyle(done ? Theme.onAccent(accent) : Color.primary)
+            .frame(maxWidth: .infinity, minHeight: 40)
+            .background {
+                Circle().fill(done ? Theme.plate(accent) : Theme.field)
+            }
+            .overlay {
+                if today { Circle().strokeBorder(Color.primary, lineWidth: 2) }
+            }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("\(date.formatted(.dateTime.weekday(.wide)))\(today ? ", today" : ""): \(done ? "workout done" : "no workout")")
     }
 
     private var summary: String {
-        let monday = weekStart(nowMs())
-        let n = model.sessions.filter { $0.startedAt >= monday }.count
+        let n = thisWeek.count
         let target = model.profile?.daysPerWeek ?? 3
-        return n <= target ? "\(n) of \(plural(target, "workout")) this week" : "\(plural(n, "workout")) this week, \(target) planned"
+        return n <= target ? "You worked out \(n) of \(target) times this week." : "You worked out \(n) times this week. You planned \(target)."
     }
 }

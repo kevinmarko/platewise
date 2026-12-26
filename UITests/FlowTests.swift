@@ -4,9 +4,9 @@ final class FlowTests: ScreenTestCase {
     @MainActor func testFirstLaunchOwnRoutineToSummary() {
         launch(["-uitest"])
         setUpGym()
-        tap(button("Make my own routine"))
+        tap(button("Make My Own Routine"))
 
-        tap(button("Add exercises"))
+        tap(button("Add Exercises"))
         for name in ["Barbell back squat", "Barbell bench press", "Barbell deadlift"] {
             tap(button(startingWith: name))
         }
@@ -16,11 +16,11 @@ final class FlowTests: ScreenTestCase {
         // A real weight, so there is something to build the next suggestion on.
         for _ in 0..<9 { tap(button("Weight (lb), more")) }
         logEverySet()
-        tap(button("Finish workout"))
+        tap(button("Finish Workout"))
         tap(app.buttons["confirmFinish"])
 
-        expect(app.staticTexts["Workout saved"], "the summary")
-        expect(anything(containing: "What to know"), "the notes for next time")
+        expect(app.staticTexts["Workout Saved"], "the summary")
+        expect(anything(containing: "What to Know"), "the notes for next time")
         tap(button("Done"))
         openTab("History")
         expect(anything(containing: "My routine"), "the workout in History")
@@ -29,7 +29,7 @@ final class FlowTests: ScreenTestCase {
     @MainActor func testReadyMadeRoutine() {
         launch(["-uitest"])
         setUpGym()
-        tap(button("Start from a ready-made routine"))
+        tap(button("Start From a Ready-Made Routine"))
         tap(button("Continue")) // style
         tap(button("Continue")) // time
         tap(button("Continue")) // experience
@@ -39,8 +39,8 @@ final class FlowTests: ScreenTestCase {
             tap(app.segmentedControls.element(boundBy: index).buttons[answer])
         }
         tap(button("Continue"))
-        tap(button("Use this routine"))
-        expect(button("Start workout"), "the routine on Today")
+        tap(button("Use This Routine"))
+        expect(button("Start Workout"), "the routine on Today")
     }
 
     @MainActor func testEditRoutine() {
@@ -48,7 +48,7 @@ final class FlowTests: ScreenTestCase {
         openTab("Routines")
         tap(button("Options for Upper body"))
         tap(button("Edit"))
-        tap(button("Add exercises"))
+        tap(button("Add Exercises"))
         let search = app.searchFields["Search exercises"]
         tap(search)
         search.typeText("Barbell curl")
@@ -60,21 +60,21 @@ final class FlowTests: ScreenTestCase {
 
     @MainActor func testRelaunchMidWorkoutKeepsSets() {
         launch(["-demo"])
-        tap(button("Start workout"))
-        tap(button("Log set"))
+        tap(button("Start Workout"))
+        tap(button("Log Set"))
         let logged = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", ", logged")).firstMatch
         expect(logged, "a logged set")
 
         app.terminate()
         launch(["-uitest-keep"])
-        tap(button("Resume workout"))
+        tap(button("Resume Workout"))
         expect(app.buttons.matching(NSPredicate(format: "label CONTAINS %@", ", logged")).firstMatch, "the logged set after relaunch")
     }
 
     @MainActor func testBackupSheetOpens() {
         launch(["-demo"])
         tap(button("Settings"))
-        tap(button("Back up to a file"))
+        tap(button("Back Up to a File"))
         // The system's save screen. Its main button is named differently between iOS versions.
         let shown = button("Cancel").waitForExistence(timeout: 20) || button("Save").exists || button("Move").exists
         XCTAssertTrue(shown, "The save screen did not open")
@@ -82,14 +82,14 @@ final class FlowTests: ScreenTestCase {
 
     @MainActor private func logEverySet() {
         for _ in 0..<40 {
-            if button("Finish workout").exists { return }
-            let log = button("Log set")
+            if button("Finish Workout").exists { return }
+            let log = button("Log Set")
             if log.waitForExistence(timeout: 5) {
                 log.tap()
                 // The app ignores a second tap within half a second.
                 Thread.sleep(forTimeInterval: 0.7)
             }
         }
-        expect(button("Finish workout"), "every set logged")
+        expect(button("Finish Workout"), "every set logged")
     }
 }

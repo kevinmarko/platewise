@@ -16,6 +16,7 @@ struct SessionDetailView: View {
     @State private var removed: HistoryRemovedSet?
     @State private var records: [PersonalRecord] = []
     @State private var confirmingDelete = false
+    @State private var sharing = false
     @State private var problem: Problem?
     @FocusState private var noteFocused: Bool
 
@@ -40,29 +41,39 @@ struct SessionDetailView: View {
 
     private func list(_ session: Session) -> some View {
         List {
-            header(session)
-            if editing {
-                timeSection(session)
-            } else {
-                recordSection
-                reviewSection(session)
+            Group {
+                header(session)
+                if editing {
+                    timeSection(session)
+                } else {
+                    recordSection
+                    reviewSection(session)
+                    ComparisonSection(session: session)
+                    HeartZonesSection(time: session.heartZones)
+                }
+                ForEach(session.exercises) { entry in exercise(entry) }
+                if editing { editNotes(session) } else { readNotes(session) }
+                actions(session)
             }
-            ForEach(session.exercises) { entry in exercise(entry) }
-            if editing { editNotes(session) } else { readNotes(session) }
-            actions(session)
+            .listRowBackground(Theme.card)
         }
+        .appScreen()
         .listStyle(.insetGrouped)
         .scrollDismissesKeyboard(.interactively)
         .navigationTitle(session.name)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
+                if !editing { Button("Share Workout", systemImage: "square.and.arrow.up") { sharing = true } }
+            }
+            ToolbarItem(placement: .topBarTrailing) {
                 Button(editing ? "Done" : "Edit") { toggleEditing(session) }
             }
         }
+        .sheet(isPresented: $sharing) { WorkoutShareSheet(session: session) }
         .alert(problemTitle, isPresented: Binding(get: { problem != nil }, set: { if !$0 { problem = nil } })) {
             if problem == .busy {
-                Button("Open workout") { router.showWorkout = true }
+                Button("Open Workout") { router.showWorkout = true }
                 Button("Cancel", role: .cancel) {}
             } else {
                 Button("OK", role: .cancel) {}
@@ -88,7 +99,8 @@ struct SessionDetailView: View {
     }
     private func summaryLine(_ session: Session) -> String {
         let sets = plural(model.totals(session).sets, "set")
-        let line = "\(HistoryText.duration(HistoryText.minutes(session))), \(sets)"
+        var line = "\(HistoryText.duration(HistoryText.minutes(session))), \(sets)"
+        if let cardio = model.cardioTotals(session) { line += ", cardio \(Cardio.totalsText(cardio, model.unit))" }
         return session.isDeload == true ? line + ", deload" : line
     }
 
@@ -103,7 +115,7 @@ struct SessionDetailView: View {
                     Label(recordText(record), systemImage: "trophy")
                 }
             } header: {
-                title("Records set")
+                title("Records Set")
             }
         }
     }
@@ -113,7 +125,9 @@ struct SessionDetailView: View {
         switch r.kind {
         case .e1rm: what = "estimated 1-rep max \(weightText(r.value, model.unit))"
         case .weight: what = "heaviest set, \(HistoryText.set(r.weightKg, r.reps, model.unit, ex))"
-        case .reps: what = "most reps, \(HistoryText.set(r.weightKg, r.reps, model.unit, ex))"
+        case .reps where ex?.isCardio == true: what = "longest, \(clockText(r.value))"
+        case .distance: what = "farthest, \(Cardio.distanceText(r.value, Cardio.distanceUnit(ex, model.unit)))"
+        case .reps: what = "\(ex?.measure == .seconds ? "longest set" : "most reps"), \(HistoryText.set(r.weightKg, r.reps, model.unit, ex))"
         }
         return "\(model.name(r.exerciseId)): \(what)"
     }
@@ -149,7 +163,7 @@ struct SessionDetailView: View {
                     Button("Undo delete set", systemImage: "arrow.uturn.backward") { restore(removed) }
                         .frame(minHeight: 44)
                 }
-                Button("Add set", systemImage: "plus") { addSet(entry.id) }
+                Button("Add Set", systemImage: "plus") { addSet(entry.id) }
                     .frame(minHeight: 44)
                     .accessibilityLabel("Add set to \(model.name(entry.exerciseId))")
             }
@@ -178,6 +192,7 @@ struct SessionDetailView: View {
     }
     private func target(_ entry: SessionExercise, _ index: Int, _ info: Exercise?) -> String? {
         guard let p = entry.prescription, index < p.reps.count else { return nil }
+        if info?.isCardio == true { return Cardio.targetText(p.reps[index], p.reps[index]) }
         guard let kg = p.weightKg else { return HistoryText.reps(p.reps[index], info) }
         return HistoryText.set(kg, p.reps[index], model.unit, info)
     }
@@ -228,13 +243,13 @@ struct SessionDetailView: View {
             if editing {
                 Button("Done editing") { toggleEditing(session) }.buttonStyle(.primary)
             } else {
-                Button("Repeat this workout") { repeatWorkout() }.buttonStyle(.primary)
+                Button("Repeat This Workout") { repeatWorkout() }.buttonStyle(.primary)
             }
-            Button("Delete workout", systemImage: "trash", role: .destructive) { confirmingDelete = true }
+            Button("Delete Workout", systemImage: "trash", role: .destructive) { confirmingDelete = true }
                 .buttonStyle(.borderless)
                 .frame(minHeight: 44)
                 .confirmationDialog("Delete this workout?", isPresented: $confirmingDelete, titleVisibility: .visible) {
-                    Button("Delete workout", role: .destructive) { delete() }
+                    Button("Delete Workout", role: .destructive) { delete() }
                 } message: {
                     Text("Its sets and records are removed. You cannot undo this.")
                 }

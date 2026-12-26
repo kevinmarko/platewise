@@ -5,6 +5,7 @@ import PlatewiseKit
 struct OnboardingView: View {
     @Environment(AppModel.self) private var model
     @Environment(Router.self) private var router
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     @State private var step = 1
     /// Everything not asked here keeps a default and can be changed later.
@@ -31,6 +32,7 @@ struct OnboardingView: View {
             .frame(maxWidth: .infinity, alignment: .leading)
         }
         .id(step)
+        .background(Theme.background)
         .safeAreaInset(edge: .bottom) { bottomBar }
         .fileImporter(isPresented: $restoring, allowedContentTypes: [UTType.json], onCompletion: restore)
         .sheet(isPresented: $readyMade) {
@@ -51,18 +53,40 @@ struct OnboardingView: View {
         Text(text).font(.plate(.title)).accessibilityAddTraits(.isHeader)
     }
 
+    /// "Step 2 of 3" over a bar that fills as you go.
     private var stepLabel: some View {
-        Text("Step \(step) of 3").font(.subheadline).foregroundStyle(.secondary)
+        let accent: Accent = draft.accent ?? .lime
+        return VStack(alignment: .leading, spacing: 6) {
+            Text("Step \(step) of 3").font(.subheadline).foregroundStyle(.secondary)
+            HStack(spacing: 4) {
+                ForEach(1...3, id: \.self) { (n: Int) in
+                    Capsule().fill(n <= step ? Theme.mark(accent) : Theme.field).frame(height: 5)
+                }
+            }
+            .accessibilityHidden(true)
+        }
     }
 
     // MARK: Step 1
 
     private var basics: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Band {
-                heading("Make your routines, log your sets")
-                BarbellView(weightKg: toKg(225, .lb), barKg: toKg(45, .lb), unit: .lb, height: 96)
+            VStack(spacing: 16) {
+                Image(systemName: "dumbbell.fill")
+                    .font(.system(size: 44, weight: .bold))
+                    .foregroundStyle(Theme.mark(.lime))
+                    .frame(width: 128, height: 128)
+                    .overlay { Circle().strokeBorder(Theme.mark(.lime), lineWidth: 8) }
+                    .accessibilityHidden(true)
+                heading("Welcome to Platewise")
+                Text("Make your routines, log every set and see the bar loaded for you.")
+                    .foregroundStyle(.secondary)
             }
+            .multilineTextAlignment(.center)
+            .frame(maxWidth: .infinity)
+            .padding(.horizontal, 24)
+            .padding(.top, 32)
+            .padding(.bottom, 8)
             VStack(alignment: .leading, spacing: 16) {
                 stepLabel
                 Text("Everything stays on this device. There’s no account and no server.")
@@ -97,7 +121,7 @@ struct OnboardingView: View {
     private var equipment: some View {
         VStack(alignment: .leading, spacing: 16) {
             stepLabel
-            heading("What can you train with?")
+            heading("What Can You Train With?")
             EquipmentPicker(equipment: $draft.equipment)
         }
         .padding(16)
@@ -108,10 +132,15 @@ struct OnboardingView: View {
     private var start: some View {
         VStack(alignment: .leading, spacing: 12) {
             stepLabel
-            heading("How do you want to start?")
-            Button("Make my own routine", action: makeOwn).buttonStyle(.primary)
-            Button("Start from a ready-made routine") { readyMade = true }.buttonStyle(.secondary)
-            Button("Just log a workout", action: justLog).buttonStyle(.secondary)
+            heading("How Do You Want to Start?")
+            option("Make My Own Routine", "Pick your exercises, sets and reps.", icon: "square.and.pencil", color: .green, action: makeOwn)
+            option("Start From a Ready-Made Routine", "Answer a few questions and get one built for you.", icon: "wand.and.stars", color: .blue) { readyMade = true }
+            option("Just Log a Workout", "Skip the setup and record as you train.", icon: "figure.strengthtraining.traditional", color: .orange, action: justLog)
+            Text("Not sure? Start anywhere. You can use all three later.")
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+                .frame(maxWidth: .infinity)
+                .multilineTextAlignment(.center)
             Text("Stop if something hurts. Talk to a doctor before training if you have a heart condition, chest pain or fainting.")
                 .font(.footnote)
                 .foregroundStyle(.secondary)
@@ -120,12 +149,42 @@ struct OnboardingView: View {
         .padding(16)
     }
 
+    private func option(_ title: String, _ detail: String, icon: String, color: Color, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack(spacing: 12) {
+                if !typeSize.isAccessibilitySize {
+                    Image(systemName: icon)
+                        .font(.title3)
+                        .foregroundStyle(Color.white)
+                        .frame(width: 44, height: 44)
+                        .background(color, in: RoundedRectangle(cornerRadius: 10))
+                }
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(title).font(.headline).foregroundStyle(Color.primary)
+                    Text(detail).font(.subheadline).foregroundStyle(Color.secondary)
+                }
+                .multilineTextAlignment(.leading)
+                Spacer(minLength: 0)
+                if !typeSize.isAccessibilitySize {
+                    Image(systemName: "chevron.forward").foregroundStyle(.secondary)
+                }
+            }
+            .card()
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(title)
+        .accessibilityHint(detail)
+    }
+
     // MARK: Bottom
 
     private var bottomBar: some View {
-        HStack(spacing: 12) {
+        // Two buttons side by side break their words at the accessibility sizes.
+        let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 12)) : AnyLayout(HStackLayout(spacing: 12))
+        return layout {
             if step == 1 {
-                Button("Restore a backup") { restoring = true }.buttonStyle(.secondary)
+                Button("Restore a Backup") { restoring = true }.buttonStyle(.secondary)
             } else {
                 Button("Back") { step -= 1 }.buttonStyle(.secondary)
             }
@@ -136,7 +195,7 @@ struct OnboardingView: View {
             }
         }
         .padding(16)
-        .background(.bar)
+        .background(Theme.background)
     }
 
     // MARK: Finishing

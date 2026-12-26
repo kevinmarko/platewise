@@ -7,6 +7,8 @@ struct WorkoutDraft {
     var reps: Int?
     /// nil = untouched, .some(nil) = cleared.
     var rir: Int??
+    /// Cardio. nil = untouched, 0 = cleared.
+    var distanceM: Double?
 }
 
 /// UI state that should outlast minimising the workout. Never saved.
@@ -36,11 +38,14 @@ struct WorkoutCurrent {
     var weightKg: Double
     var reps: Int
     var rir: Int?
+    var distanceM: Double?
+    var isCardio: Bool { exercise?.isCardio == true }
     var timed: Bool { exercise?.measure == .seconds }
 }
 
-/// "115 lb × 6", "8 reps" or "30 s".
-func workoutSetText(_ kg: Double, _ reps: Int, _ exercise: Exercise?, _ unit: WeightUnit) -> String {
+/// "115 lb × 6", "8 reps", "30 s" or "30:00, 3.1 mi".
+func workoutSetText(_ kg: Double, _ reps: Int, _ exercise: Exercise?, _ unit: WeightUnit, distance: Double? = nil) -> String {
+    if exercise?.isCardio == true { return Cardio.setText(seconds: reps, meters: distance, exercise, unit) }
     let timed = exercise?.measure == .seconds
     let amount = timed ? "\(reps) s" : "\(reps)"
     if exercise?.loading == .bodyweight && kg == 0 { return timed ? amount : "\(amount) reps" }
@@ -62,15 +67,17 @@ struct WorkoutToast: Identifiable {
 /// Under the clock: heart rate from the Watch, or a watch symbol while there is none.
 private struct WorkoutWatchStatus: View {
     @Environment(PhoneServices.self) private var services
+    @Environment(AppModel.self) private var model
     var body: some View {
         if services.watchFollowing {
             if let bpm = services.liveHeartRate {
                 HStack(spacing: 3) {
                     Image(systemName: "heart.fill").foregroundStyle(.red)
                     Text("\(bpm)").monospacedDigit()
+                    HeartZoneNow(bpm: bpm).padding(.leading, 3)
                 }
                 .accessibilityElement(children: .ignore)
-                .accessibilityLabel("Heart rate \(bpm)")
+                .accessibilityLabel(heartRateSpoken(bpm, max: model.profile?.maxHeartRate))
             } else {
                 Image(systemName: "applewatch").accessibilityLabel("Also on your Apple Watch")
             }
@@ -108,7 +115,12 @@ struct WorkoutLogger: View {
         var rir: Int? = set?.rir
         if let typed = draft.rir { rir = typed }
         return WorkoutCurrent(entry: entry, set: set, exercise: model.exercise(entry.exerciseId),
-                              weightKg: draft.weightKg ?? shown?.weightKg ?? 0, reps: draft.reps ?? set?.reps ?? 0, rir: rir)
+                              weightKg: draft.weightKg ?? shown?.weightKg ?? 0, reps: set.map { amount($0) } ?? 0, rir: rir,
+                              distanceM: draft.distanceM ?? set?.distanceM)
+    }
+    /// Reps or seconds: typed, from the stopwatch, or as planned.
+    private func amount(_ s: SetLog) -> Int {
+        memory.drafts[s.id]?.reps ?? (s.done ? nil : model.stopwatch(for: s.id)?.seconds()) ?? s.reps
     }
 
     var body: some View {
@@ -120,7 +132,7 @@ struct WorkoutLogger: View {
         .onAppear { memory.open(session.id) }
         .sheet(item: $sheet) { which in sheetView(which) }
         .confirmationDialog("Remove exercise?", isPresented: $confirmRemove, titleVisibility: .visible) {
-            Button("Remove exercise", role: .destructive) { if let c = current { remove(c.entry) } }
+            Button("Remove Exercise", role: .destructive) { if let c = current { remove(c.entry) } }
         } message: {
             Text("This also deletes the sets you logged for it.")
         }
@@ -134,7 +146,8 @@ struct WorkoutLogger: View {
         guard !new.isEmpty else { return }
         for id in new { memory.drafts[id] = nil }
         let here = session.exercises.first { $0.id == memory.exerciseId }
-        if let here, here.sets.contains(where: { new.contains($0.id) }) { memory.select(nil) }
+        // An open sheet or dialog is about this exercise; moving on now would point it at another one.
+        if let here, sheet == nil, !confirmRemove, here.sets.contains(where: { new.contains($0.id) }) { memory.select(nil) }
     }
 
     @ToolbarContentBuilder private var bar: some ToolbarContent {
@@ -176,7 +189,7 @@ struct WorkoutLogger: View {
             VStack(spacing: 16) {
                 Text("No exercises yet").font(.plate(.title2))
                 Text("Add your first one to start logging.").foregroundStyle(.secondary)
-                Button("Add exercise") { sheet = .pickAdd }.buttonStyle(.primary)
+                Button("Add Exercise") { sheet = .pickAdd }.buttonStyle(.primary)
             }
             .multilineTextAlignment(.center)
             .padding(24)
@@ -186,22 +199,33 @@ struct WorkoutLogger: View {
     private func exerciseList(_ c: WorkoutCurrent) -> some View {
         ScrollViewReader { proxy in
             List {
-                WorkoutBand(current: c, number: number(c.entry), count: session.exercises.count,
-                            onLoad: { sheet = .plates }, onList: { sheet = .list },
-                            onHowTo: { memory.select(c.entry.id, set: memory.setId); sheet = .cues }) { menu(c) }
-                    .listRowInsets(EdgeInsets())
-                    .listRowSeparator(.hidden)
-                if !roomy {
-                    WorkoutRestRow().listRowSeparator(.hidden)
-                    if c.set != nil { inputs(c).listRowSeparator(.hidden) }
+                Group {
+                    WorkoutBand(current: c, number: number(c.entry), count: session.exercises.count,
+                                onLoad: { memory.select(c.entry.id, set: memory.setId); sheet = .plates }, onList: { sheet = .list },
+                                onHowTo: { memory.select(c.entry.id, set: memory.setId); sheet = .cues }) { menu(c) }
+                    if !roomy {
+                        WorkoutRestRow().listRowSeparator(.hidden)
+                        if c.set != nil { inputs(c).listRowSeparator(.hidden) }
+                    }
+                    Section("Sets") {
+                        ForEach(c.entry.sets) { s in row(c, s) }
+                    }
+                    notes(c)
                 }
-                notes(c)
-                ForEach(c.entry.sets) { s in row(c, s) }
+                .listRowBackground(Theme.card)
             }
-            .listStyle(.plain)
+            .appScreen()
+            .listStyle(.insetGrouped)
             .scrollDismissesKeyboard(.interactively)
+            // Also on arrival, so a workout picked up again shows where it was.
+            .onAppear { if roomy, let id = c.set?.id { proxy.scrollTo(id) } }
             .onChange(of: c.set?.id) { _, id in
-                if roomy, let id { proxy.scrollTo(id) }
+                guard roomy, let id else { return }
+                // The rest timer and Undo appear now and cover the bottom of the list. Scroll once they are in.
+                Task { @MainActor in
+                    try? await Task.sleep(for: .milliseconds(250))
+                    withAnimation { proxy.scrollTo(id, anchor: .center) }
+                }
             }
         }
     }
@@ -221,7 +245,7 @@ struct WorkoutLogger: View {
             }
         }
         if let reason = c.entry.prescription?.reason, !reason.isEmpty {
-            Text("\(Text("Why this weight.").bold()) \(HistoryText.inUnit(reason, model.unit))").font(.subheadline)
+            Text("\(Text(c.isCardio ? "Why this time." : "Why this weight.").bold()) \(HistoryText.inUnit(reason, model.unit))").font(.subheadline)
         }
         if let note = c.entry.note, !note.isEmpty {
             Text("\(Text("Note.").bold()) \(note)").font(.subheadline)
@@ -234,33 +258,35 @@ struct WorkoutLogger: View {
         let on: Bool = s.id == c.set?.id
         let draft: WorkoutDraft? = memory.drafts[s.id]
         return WorkoutSetRow(entry: c.entry, set: s, exercise: c.exercise, unit: model.unit,
-                             kg: draft?.weightKg ?? s.weightKg, reps: draft?.reps ?? s.reps,
+                             kg: draft?.weightKg ?? s.weightKg, reps: amount(s), distance: draft?.distanceM ?? s.distanceM,
                              previous: model.previousSet(c.entry, s), selected: on) {
             keyboardRound += 1
             memory.select(c.entry.id, set: s.id)
         }
         .id(s.id)
-        .listRowBackground(on ? Color(.secondarySystemFill) : Color(.systemBackground))
+        .listRowBackground(on ? Theme.field : Theme.card)
         .swipeActions(edge: .trailing) {
             Button(role: .destructive) { removeSet(c.entry, s) } label: { Label("Delete", systemImage: "trash") }
         }
-        .contextMenu { setMenu(c.entry, s) }
+        .contextMenu { setMenu(c.entry, s, cardio: c.isCardio) }
     }
 
-    @ViewBuilder private func setMenu(_ entry: SessionExercise, _ s: SetLog) -> some View {
-        Picker("Type of set", selection: Binding<SetType>(get: { s.type }, set: { type in model.updateSet(entry.id, s.id) { $0.type = type } })) {
-            Text("Warm-up").tag(SetType.warmup)
-            Text("Working").tag(SetType.working)
-            Text("Drop").tag(SetType.drop)
-            Text("Failure").tag(SetType.failure)
+    @ViewBuilder private func setMenu(_ entry: SessionExercise, _ s: SetLog, cardio: Bool) -> some View {
+        if !cardio {
+            Picker("Type of set", selection: Binding<SetType>(get: { s.type }, set: { type in model.updateSet(entry.id, s.id) { $0.type = type } })) {
+                Text("Warm-up").tag(SetType.warmup)
+                Text("Working").tag(SetType.working)
+                Text("Drop").tag(SetType.drop)
+                Text("Failure").tag(SetType.failure)
+            }
+            .pickerStyle(.menu)
         }
-        .pickerStyle(.menu)
         Button {
             model.updateSet(entry.id, s.id) { $0.pain = $0.pain == true ? nil : true }
         } label: {
             Label(s.pain == true ? "Remove pain flag" : "Flag pain", systemImage: "exclamationmark.triangle")
         }
-        Button(role: .destructive) { removeSet(entry, s) } label: { Label("Delete set", systemImage: "trash") }
+        Button(role: .destructive) { removeSet(entry, s) } label: { Label("Delete Set", systemImage: "trash") }
     }
 
     private func removeSet(_ entry: SessionExercise, _ s: SetLog) {
@@ -275,18 +301,20 @@ struct WorkoutLogger: View {
         let id: String = c.entry.id
         let flagged: Bool = c.entry.sets.contains { $0.pain == true }
         return Menu {
-            Button { memory.select(id); sheet = .swap } label: { Label("Swap exercise", systemImage: "arrow.left.arrow.right") }
-            Button { model.addSet(id); memory.select(id) } label: { Label("Add set", systemImage: "plus") }
-            Button { model.addWarmup(id); memory.select(id) } label: { Label("Add warm-up set", systemImage: "plus") }
+            Button { memory.select(id); sheet = .swap } label: { Label("Swap Exercise", systemImage: "arrow.left.arrow.right") }
+            Button { model.addSet(id); memory.select(id) } label: { Label("Add Set", systemImage: "plus") }
+            if !c.isCardio {
+                Button { model.addWarmup(id); memory.select(id) } label: { Label("Add Warm-up Set", systemImage: "plus") }
+            }
             Button { memory.select(id); sheet = .note } label: { Label(c.entry.note == nil ? "Add note" : "Edit note", systemImage: "note.text") }
             if c.exercise != nil {
-                Button { memory.select(id); sheet = .cues } label: { Label("How to do it", systemImage: "info.circle") }
+                Button { memory.select(id); sheet = .cues } label: { Label("How to Do It", systemImage: "info.circle") }
             }
             Button { togglePain(c.entry) } label: { Label(flagged ? "Remove pain flag" : "Flag pain", systemImage: "exclamationmark.triangle") }
             Button(role: .destructive) {
                 memory.select(id)
                 if c.entry.sets.contains(where: \.done) { confirmRemove = true } else { remove(c.entry) }
-            } label: { Label("Remove exercise", systemImage: "trash") }
+            } label: { Label("Remove Exercise", systemImage: "trash") }
         } label: {
             Image(systemName: "ellipsis")
                 .font(.title2.weight(.bold))
@@ -328,17 +356,26 @@ struct WorkoutLogger: View {
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 10)
-        .background(Color(.systemBackground))
+        .background(Theme.background)
         .overlay(alignment: .top) { Divider() }
     }
 
-    private func inputs(_ c: WorkoutCurrent) -> some View {
+    @ViewBuilder private func inputs(_ c: WorkoutCurrent) -> some View {
         let setId: String = c.set?.id ?? ""
-        return WorkoutInputs(current: c, unit: model.unit,
-                             weight: { kg in edit(setId) { $0.weightKg = kg } },
-                             reps: { n in edit(setId) { $0.reps = n } },
-                             rir: { v in edit(setId) { $0.rir = .some(v) } })
-            .id("\(setId) \(keyboardRound)")
+        Group {
+            if let ex = c.exercise, ex.isCardio, let set = c.set {
+                CardioInputs(exercise: ex, set: set, seconds: c.reps, meters: c.distanceM, unit: model.unit,
+                             onSeconds: { n in edit(setId) { $0.reps = n } },
+                             onMeters: { m in edit(setId) { $0.distanceM = m ?? 0 } },
+                             onStart: { edit(setId) { $0.reps = nil } })
+            } else {
+                WorkoutInputs(current: c, unit: model.unit,
+                              weight: { kg in edit(setId) { $0.weightKg = kg } },
+                              reps: { n in edit(setId) { $0.reps = n } },
+                              rir: { v in edit(setId) { $0.rir = .some(v) } })
+            }
+        }
+        .id("\(setId) \(keyboardRound)")
     }
 
     private func edit(_ setId: String, _ change: (inout WorkoutDraft) -> Void) {
@@ -355,32 +392,33 @@ struct WorkoutLogger: View {
                     VStack(spacing: 10) { editButtons(c, set) }
                 }
             } else {
-                Button { log(c, set) } label: { Label("Log set", systemImage: "checkmark") }
+                Button { log(c, set) } label: { Label("Log Set", systemImage: "checkmark") }
                     .buttonStyle(.primary)
-                    .disabled(c.reps <= 0)
+                    .disabled(c.reps <= 0 && !(c.isCardio && (c.distanceM ?? 0 > 0 || model.stopwatch(for: set.id)?.isRunning == true)))
             }
         } else {
             if let next = WorkoutLogic.nextUp(session) {
                 Button("Next: \(model.name(next.exerciseId))") { memory.select(nil) }.buttonStyle(.primary)
             } else {
-                Button("Finish workout", action: onFinish).buttonStyle(.primary)
+                Button("Finish Workout", action: onFinish).buttonStyle(.primary)
             }
-            Button("Add set") { model.addSet(c.entry.id); memory.select(c.entry.id) }.buttonStyle(.secondary)
+            Button("Add Set") { model.addSet(c.entry.id); memory.select(c.entry.id) }.buttonStyle(.secondary)
         }
     }
 
     @ViewBuilder private func editButtons(_ c: WorkoutCurrent, _ set: SetLog) -> some View {
-        Button("Mark not done") {
+        Button("Mark Not Done") {
             model.unlogSet(c.entry.id, set.id)
             memory.select(c.entry.id, set: set.id)
         }
         .buttonStyle(.secondary)
-        Button("Save changes") { save(c, set) }.buttonStyle(.primary)
+        Button("Save Changes") { save(c, set) }.buttonStyle(.primary)
     }
 
     private func save(_ c: WorkoutCurrent, _ set: SetLog) {
         let kg: Double = c.weightKg, reps: Int = c.reps, rir: Int? = c.rir
-        model.updateSet(c.entry.id, set.id) { $0.weightKg = kg; $0.reps = reps; $0.rir = rir }
+        let distance: Double? = c.distanceM.flatMap { $0 > 0 ? $0 : nil }
+        model.updateSet(c.entry.id, set.id) { $0.weightKg = kg; $0.reps = reps; $0.rir = rir; $0.distanceM = distance }
         memory.drafts[set.id] = nil
         memory.select(c.entry.id)
         keyboardRound += 1
@@ -392,13 +430,17 @@ struct WorkoutLogger: View {
         guard Date().timeIntervalSince(lastTap) > 0.5 else { return }
         lastTap = Date()
         let entryId: String = c.entry.id
-        let typed = WorkoutDraft(weightKg: c.weightKg, reps: c.reps, rir: .some(c.rir))
-        guard let done = model.logSet(entryId, set.id, weightKg: c.weightKg, reps: c.reps, rir: set.type == .warmup ? nil : c.rir) else { return }
+        // A running stopwatch stops here. The screen has not counted along, so read it now.
+        let timer: CardioStopwatch? = c.isCardio ? model.stopwatch(for: set.id) : nil
+        let reps: Int = timer?.isRunning == true ? max(1, timer?.seconds() ?? 1) : c.reps
+        let typed = WorkoutDraft(weightKg: c.weightKg, reps: reps, rir: .some(c.rir), distanceM: c.distanceM)
+        guard let done = model.logSet(entryId, set.id, weightKg: c.isCardio ? 0 : c.weightKg, reps: reps,
+                                      rir: set.type == .warmup || c.isCardio ? nil : c.rir, distanceM: c.distanceM) else { return }
         memory.drafts[set.id] = nil
         memory.select(nil)
         keyboardRound += 1
         logged += 1
-        toast = WorkoutToast(text: "Logged \(workoutSetText(c.weightKg, c.reps, c.exercise, model.unit))") {
+        toast = WorkoutToast(text: "Logged \(workoutSetText(c.weightKg, reps, c.exercise, model.unit, distance: c.distanceM))") {
             guard model.undo(done) else { return } // already undone on the Watch
             memory.select(done.exerciseEntryId, set: done.setId)
             // What was typed stays on screen, so logging again carries the weight forward again.
@@ -418,7 +460,7 @@ struct WorkoutLogger: View {
                                 onSelect: { id in memory.select(id); sheet = nil },
                                 onAdd: add)
         } else if which == .pickAdd {
-            ExercisePicker(title: "Add exercises", multi: true) { list in add(list) }
+            ExercisePicker(title: "Add Exercises", multi: true) { list in add(list) }
         } else if let c = current {
             if which == .plates {
                 WorkoutPlatesSheet(exercise: c.exercise, weightKg: c.weightKg)

@@ -1,11 +1,14 @@
 import Foundation
 import HealthKit
+import PlatewiseKit
 
 /// The Health side of a Watch workout: keeps the app running with the wrist down, reads the heart rate and saves the workout.
 /// Everything here may fail or be refused without affecting logging.
 @MainActor
 final class LiveWorkout: NSObject {
-    var onHeartRate: (Int) -> Void = { _ in }
+    /// With the time it was measured.
+    var onHeartRate: (Int, Date) -> Void = { _, _ in }
+    var onPaused: () -> Void = {}
     /// Called with every batch of samples, every few seconds.
     var onPulse: () -> Void = {}
     var onRunning: (Bool) -> Void = { _ in }
@@ -15,6 +18,8 @@ final class LiveWorkout: NSObject {
     var onSaved: (String, Bool) -> Void = { _, _ in }
     /// Only one device may save a workout (rule 10 in LiveLink).
     var maySave: (String) -> Bool = { _ in true }
+    /// The kind of cardio the workout starting now mostly is; nil for strength. Health cannot change it afterwards.
+    var cardio: () -> (kind: CardioKind, outdoor: Bool)? = { nil }
     private(set) var running = false { didSet { if running != oldValue { onRunning(running) } } }
     /// True while asking for permission, starting or recovering.
     private(set) var busy = false
@@ -54,8 +59,9 @@ final class LiveWorkout: NSObject {
     private func startSession(_ id: String, from: Date?) {
         guard session == nil else { return }
         let configuration = HKWorkoutConfiguration()
-        configuration.activityType = .traditionalStrengthTraining
-        configuration.locationType = .indoor
+        let cardio = cardio()
+        configuration.activityType = cardio.map { activity($0.kind) } ?? .traditionalStrengthTraining
+        configuration.locationType = cardio?.outdoor == true ? .outdoor : .indoor
         guard let s = try? HKWorkoutSession(healthStore: store, configuration: configuration) else { return }
         attach(s)
         workoutId = id
@@ -64,6 +70,19 @@ final class LiveWorkout: NSObject {
         guard let b = builder else { return }
         // Health then shows the whole workout. If it does not accept a start in the past, the part from now on is recorded.
         b.beginCollection(withStart: from ?? now) { ok, _ in if !ok && from != nil { b.beginCollection(withStart: now) { _, _ in } } }
+    }
+    /// The same mapping as in the iPhone app's HealthSaver.
+    private func activity(_ kind: CardioKind) -> HKWorkoutActivityType {
+        switch kind {
+        case .run: .running
+        case .walk: .walking
+        case .bike: .cycling
+        case .row: .rowing
+        case .elliptical: .elliptical
+        case .stairs: .stairClimbing
+        case .jumpRope: .jumpRope
+        case .ski, .other: .mixedCardio
+        }
     }
     private func attach(_ s: HKWorkoutSession) {
         let b = s.associatedWorkoutBuilder()
@@ -145,6 +164,7 @@ final class LiveWorkout: NSObject {
         guard s === session else { return }
         switch state {
         case .running: running = true
+        case .paused: onPaused()
         case .stopped: save(date)
         case .ended:
             // Not by us: finish() and discard() let go of the session first. Keep the part that was measured.
@@ -168,12 +188,15 @@ extension LiveWorkout: HKLiveWorkoutBuilderDelegate {
     nonisolated func workoutBuilder(_ workoutBuilder: HKLiveWorkoutBuilder, didCollectDataOf collectedTypes: Set<HKSampleType>) {
         let type = HKQuantityType(.heartRate)
         var bpm: Int?
-        if collectedTypes.contains(type), let q = workoutBuilder.statistics(for: type)?.mostRecentQuantity() {
+        var measured = Date()
+        if collectedTypes.contains(type), let s = workoutBuilder.statistics(for: type), let q = s.mostRecentQuantity() {
+            // Readings can arrive late, several at a time.
+            measured = s.mostRecentQuantityDateInterval()?.end ?? measured
             bpm = Int(q.doubleValue(for: HKUnit.count().unitDivided(by: .minute())).rounded())
         }
-        let beats = bpm
+        let beats = bpm, at = measured
         Task { @MainActor in
-            if let beats { self.onHeartRate(beats) }
+            if let beats { self.onHeartRate(beats, at) }
             self.onPulse()
         }
     }

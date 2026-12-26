@@ -6,7 +6,8 @@ import XCTest
 final class CoachGoldenTests: XCTestCase {
     func testLibraryResourceMatchesWeb() {
         XCTAssertFalse(Golden.library.isEmpty)
-        XCTAssertEqual(Library.builtIn, Golden.library.filter { $0.custom != true })
+        // Cardio came later and only exists here.
+        XCTAssertEqual(Library.builtIn.filter { !$0.isCardio }, Golden.library.filter { $0.custom != true })
     }
 
     func testPrescribe() throws {
@@ -68,7 +69,10 @@ final class CoachGoldenTests: XCTestCase {
             XCTAssertTrue(near(Coach.barFor(e, f.profiles[0]), b.a) && near(Coach.barFor(e, f.profiles[1]), b.b), b.id)
         }
         for w in f.warmups {
-            let got = Coach.warmupSets(workingKg: w.kg, exercise: try XCTUnwrap(known[w.e]), profile: f.profiles[w.p])
+            let exercise = try XCTUnwrap(known[w.e])
+            let got = Coach.warmupSets(workingKg: w.kg, exercise: exercise, profile: f.profiles[w.p])
+            // Deliberately unlike the web app: on an assisted machine a share of the number is more work, not less.
+            if Coach.isAssisted(exercise) { XCTAssertEqual(got, [], w.e); continue }
             XCTAssertEqual(got.map(\.reps), w.o.map(\.reps), "\(w.e) \(w.kg)")
             XCTAssertTrue(zip(got, w.o).allSatisfy { near($0.weightKg, $1.weightKg) }, "\(w.e) \(w.kg)")
         }

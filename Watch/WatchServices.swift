@@ -30,6 +30,8 @@ final class WatchServices {
     @ObservationIgnored private let buzzer = RestBuzzer()
     @ObservationIgnored private let link = PhoneLink()
     @ObservationIgnored private let partner: LiveLink
+    @ObservationIgnored private let zones: HeartZoneRecorder
+    @ObservationIgnored private var heartTimeout: Task<Void, Never>?
     /// The app is on screen, also with the wrist down.
     @ObservationIgnored private var front = false
     /// The iPhone opened this app for a workout that has yet to arrive.
@@ -62,6 +64,7 @@ final class WatchServices {
         let model = Self.makeModel()
         self.model = model
         partner = LiveLink(model: model, me: .watch)
+        zones = HeartZoneRecorder(model: model)
         joined = UserDefaults.standard.string(forKey: "joined")
         logged = Self.done(model.active)
         let known = Set(model.sessions.map(\.id) + [model.active?.id].compactMap { $0 })
@@ -73,16 +76,18 @@ final class WatchServices {
         guard !started else { return }
         started = true
         model.onWorkoutChange = { [weak self] _, _ in self?.changed() }
-        live.onHeartRate = { [weak self] in self?.heartRate = $0; self?.partner.sendHeart($0) }
+        live.onHeartRate = { [weak self] bpm, at in self?.heart(bpm, at) }
+        live.onPaused = { [weak self] in self?.zones.pause() }
         live.onPulse = { [weak self] in self?.buzzer.check() }
         live.onRunning = { [weak self] on in if on { self?.claim() }; self?.scheduleNote() }
+        live.cardio = { [model] in model.active.flatMap { model.mostlyCardio($0, planned: true) } }
         live.maySave = { [weak self] in self?.partner.mayKeepHealth($0) ?? false }
         live.onSaved = { [weak self] id, saved in self?.partner.healthResult(id, saved: saved) }
         live.onRecovered = { [weak self] in self?.settleHealth() }
-        live.onLost = { [weak self] in self?.healthLost = true; self?.heartRate = nil; self?.scheduleNote() }
+        live.onLost = { [weak self] in self?.healthLost = true; self?.heartRate = nil; self?.zones.pause(); self?.scheduleNote() }
         buzzer.onChange = { [weak self] in self?.resting = $0 }
         link.onActivated = { [weak self] in self?.connected() }
-        link.onPayload = { [weak self] in self?.arrived($0) }
+        link.onPayload = { [weak self] in self?.arrived($0, stored: $1) }
         link.onReceived = { [weak self] in self?.confirmed($0) }
         link.onWipe = { [weak self] in self?.wipe($0) }
         link.onLive = { [weak self] in self?.partner.receive($0) }
@@ -145,6 +150,18 @@ final class WatchServices {
         buzzer.scheduleNote(needed: !live.running && !live.busy, body: "\(model.name(entry.exerciseId)), \(setText(set, model.exercise(entry.exerciseId), model.unit))")
     }
 
+    private func heart(_ bpm: Int, _ at: Date) {
+        zones.add(bpm, at: at)
+        partner.sendHeart(bpm)
+        heartRate = bpm
+        // An old number would pass for a live one.
+        heartTimeout?.cancel()
+        heartTimeout = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(60))
+            if !Task.isCancelled { self?.heartRate = nil }
+        }
+    }
+
     // MARK: Workout
     func start(routine: String, day: String) {
         do { _ = try model.startWorkout(routineId: routine, dayId: day); began() }
@@ -185,8 +202,12 @@ final class WatchServices {
         guard let s = model.active else { return nil }
         return s.exercises.first { $0.id == shownEntry } ?? WorkoutLogic.nextUp(s) ?? s.exercises.last
     }
-    func log(_ entry: SessionExercise, _ set: SetLog, weightKg: Double, reps: Int) {
-        guard let step = model.logSet(entry.id, set.id, weightKg: weightKg, reps: reps) else { return }
+    private var lastLog = Date.distantPast
+    func log(_ entry: SessionExercise, _ set: SetLog, weightKg: Double, reps: Int, distanceM: Double? = nil) {
+        // A double tap must not log two sets: between superset partners the next button appears in the same place at once.
+        guard Date().timeIntervalSince(lastLog) > 0.5,
+              let step = model.logSet(entry.id, set.id, weightKg: weightKg, reps: reps, distanceM: distanceM) else { return }
+        lastLog = Date()
         undoStep = .logged(step)
         shownEntry = nil
     }
@@ -266,7 +287,7 @@ final class WatchServices {
         default: break
         }
     }
-    /// "Delete everything" on the iPhone. Workouts started here afterwards stay.
+    /// "Delete Everything" on the iPhone. Workouts started here afterwards stay.
     private func wipe(_ at: Double) {
         guard at > defaults.double(forKey: "wipedAt") else { return }
         defaults.set(at, forKey: "wipedAt")
@@ -274,6 +295,7 @@ final class WatchServices {
         let before = model.active?.id
         try? FileManager.default.removeItem(at: inbox)
         model.wipe(from: at)
+        zones.wipe(from: at)
         if let before, model.active?.id != before { live.discard() }
         if model.active == nil { left() }
         summary = nil
@@ -292,7 +314,13 @@ final class WatchServices {
     private func sendUnsent() { for s in model.sessions where unsent.contains(s.id) { link.send(s) } }
     private func confirmed(_ id: String) { if unsent.remove(id) != nil { storeUnsent() } }
     private func storeUnsent() { defaults.set(Array(unsent), forKey: "unsent") }
-    private func arrived(_ data: Data) {
+    private func arrived(_ data: Data, stored: Bool) {
+        // The copy read back at launch can be weeks old when later data came as a file. It must not replace newer data.
+        if stored, model.profile != nil {
+            let waiting = (try? Data(contentsOf: inbox)).flatMap { WatchWire.unpack(WatchPayload.self, $0) }
+            let have = max(defaults.double(forKey: "appliedAt"), waiting?.sentAt ?? 0)
+            guard WatchWire.unpack(WatchPayload.self, data)?.replaces(dataSentAt: have, stored: true) == true else { return useInbox() }
+        }
         try? data.write(to: inbox, options: .atomic)
         useInbox()
     }
@@ -301,8 +329,7 @@ final class WatchServices {
         guard model.active == nil, let data = try? Data(contentsOf: inbox) else { return }
         if let p = WatchWire.unpack(WatchPayload.self, data), p.sentAt > defaults.double(forKey: "wipedAt") {
             // A file can arrive after newer data. A big step back means the iPhone's clock was changed.
-            let last = defaults.double(forKey: "appliedAt")
-            if p.sentAt > last || last - p.sentAt > dayMs || model.profile == nil {
+            if p.replaces(dataSentAt: defaults.double(forKey: "appliedAt"), stored: false) || model.profile == nil {
                 model.apply(p, unsent: unsent)
                 defaults.set(p.sentAt, forKey: "appliedAt")
                 link.confirm(p.sentAt)

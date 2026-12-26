@@ -15,6 +15,9 @@ public enum WorkoutLogic {
     /// The exercise to do now; nil when everything is logged.
     public static func nextUp(_ s: Session) -> SessionExercise? {
         let list = s.exercises
+        // An exercise swapped away keeps its pain flag, and that flagged set is not waiting to be done.
+        let left = Set(list.compactMap(\.substitutedFrom))
+        func open(_ e: SessionExercise) -> Bool { e.sets.contains { !$0.done && ($0.pain != true || !left.contains(e.exerciseId)) } }
         var at = -1, time: Millis = 0, warm = false
         for (i, e) in list.enumerated() { for x in e.sets where x.done && (x.completedAt ?? 0) >= time { time = x.completedAt ?? 0; at = i; warm = x.type == .warmup } }
         guard at >= 0 else { return list.first(where: open) }
@@ -48,14 +51,16 @@ public enum WorkoutLogic {
         }
         return nil
     }
-    /// Sets logged and total weight moved. Per-hand weights count twice; holds add no weight.
+    /// Sets logged and total weight moved. Per-hand weights count twice; holds and cardio add no weight.
     public static func totals(_ s: Session, exercise: (String) -> Exercise?) -> (sets: Int, volumeKg: Double) {
         var sets = 0, kg = 0.0
         for e in s.exercises {
             let info = exercise(e.exerciseId)
+            // A number on an assisted machine or a band is not weight moved.
+            let lifted = info.map { $0.measure != .seconds && !Coach.isAssisted($0) && !Coach.isBand($0) } ?? true
             for x in e.sets where x.done && x.type != .warmup {
                 sets += 1
-                if info?.measure != .seconds { kg += x.weightKg * Double(x.reps) * (info?.loading == .perHand ? 2 : 1) }
+                if lifted { kg += x.weightKg * Double(x.reps) * (info?.loading == .perHand ? 2 : 1) }
             }
         }
         return (sets, kg)
@@ -63,6 +68,7 @@ public enum WorkoutLogic {
     static func set(_ type: SetType, _ kg: Double, _ reps: Int) -> SetLog { SetLog(type: type, weightKg: kg, reps: reps) }
 
     public static func defaultTarget(_ ex: Exercise?, _ p: Profile) -> Target {
+        if ex?.isCardio == true { return Target(sets: 1, repLo: Cardio.defaultSeconds, repHi: Cardio.defaultSeconds, rir: 3, restSec: Cardio.defaultRest) }
         let r = ex?.measure == .seconds ? (20, 45) : p.goal == .strength ? (3, 6) : p.goal == .muscle ? (8, 12) : (6, 12)
         return Target(sets: 3, repLo: r.0, repHi: r.1, rir: 2, restSec: ex?.compound == true ? 150 : 75)
     }
@@ -112,6 +118,7 @@ public enum RoutineLogic {
     }
     /// Sets, reps and rest a newly added exercise starts with.
     public static func newExercise(_ ex: Exercise) -> RoutineExercise {
+        if ex.isCardio { return RoutineExercise(exerciseId: ex.id, sets: 1, repLo: Cardio.defaultSeconds, repHi: Cardio.defaultSeconds, rir: 3, restSec: Cardio.defaultRest) }
         let (lo, hi, rest) = ex.measure == .seconds ? (30, 45, 60) : !ex.compound ? (10, 15, 60) : ex.loading == .barbell ? (5, 8, 150) : (8, 12, 90)
         return RoutineExercise(exerciseId: ex.id, sets: 3, repLo: lo, repHi: hi, rir: 2, restSec: rest)
     }
@@ -133,7 +140,7 @@ public enum RoutineLogic {
     /// Sets for one pass through every workout: main muscles count 1, helpers 0.5.
     public static func plannedSets(_ r: Routine, exercise: (String) -> Exercise?) -> [Muscle: Double] {
         var out: [Muscle: Double] = [:]
-        for x in r.days.flatMap(\.exercises) { if let e = exercise(x.exerciseId) { for m in e.primary { out[m, default: 0] += Double(x.sets) }; for m in e.secondary { out[m, default: 0] += Double(x.sets) * 0.5 } } }
+        for x in r.days.flatMap(\.exercises) { if let e = exercise(x.exerciseId), !e.isCardio { for m in e.primary { out[m, default: 0] += Double(x.sets) }; for m in e.secondary { out[m, default: 0] += Double(x.sets) * 0.5 } } }
         return out
     }
 }
@@ -142,7 +149,7 @@ public enum ExerciseSearch {
     static func fold(_ s: String) -> String { s.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: Locale(identifier: "en_US")).replacingOccurrences(of: "-", with: " ") }
     /// The lifts most people look for, shown first when nothing is typed.
     static let common: [String: Int] = {
-        let ids = "barbell-back-squat barbell-bench-press barbell-deadlift barbell-overhead-press barbell-row pull-up lat-pulldown dumbbell-bench-press dumbbell-incline-press seated-cable-row dumbbell-row barbell-rdl dumbbell-rdl leg-press leg-extension lying-leg-curl goblet-squat bulgarian-split-squat walking-lunge barbell-hip-thrust dumbbell-shoulder-press dumbbell-lateral-raise face-pull cable-fly push-up dumbbell-curl hammer-curl triceps-pushdown barbell-skull-crusher standing-calf-raise machine-calf-raise plank hanging-knee-raise cable-crunch".split(separator: " ")
+        let ids = "barbell-back-squat barbell-bench-press barbell-deadlift barbell-overhead-press barbell-row pull-up lat-pulldown dumbbell-bench-press dumbbell-incline-press seated-cable-row dumbbell-row barbell-rdl dumbbell-rdl leg-press leg-extension lying-leg-curl goblet-squat bulgarian-split-squat walking-lunge barbell-hip-thrust dumbbell-shoulder-press dumbbell-lateral-raise face-pull cable-fly push-up dumbbell-curl hammer-curl triceps-pushdown barbell-skull-crusher standing-calf-raise machine-calf-raise plank hanging-knee-raise cable-crunch treadmill-run stationary-bike rowing-machine outdoor-run treadmill-walk elliptical".split(separator: " ")
         return Dictionary(uniqueKeysWithValues: ids.enumerated().map { (String($0.element), $0.offset) })
     }()
     /// One typo allowed in words of four letters or more.
@@ -154,15 +161,17 @@ public enum ExerciseSearch {
         for i in 1...x.count { var prev = row[0]; row[0] = i; for j in stride(from: 1, through: y.count, by: 1) { let t = row[j]; row[j] = min(row[j] + 1, row[j - 1] + 1, prev + (x[i - 1] == y[j - 1] ? 0 : 1)); prev = t } }
         return (row.min() ?? 9) <= 1
     }
-    public static func find(_ query: String, in library: [Exercise], muscle: Muscle? = nil, owned: [Equipment]? = nil) -> [Exercise] {
-        let words = fold(query).split(separator: " ")
+    /// With a muscle, cardio is left out: someone looking for quads wants to lift. "cardio" finds all of it.
+    public static func find(_ query: String, in library: [Exercise], muscle: Muscle? = nil, owned: [Equipment]? = nil, cardioOnly: Bool = false) -> [Exercise] {
+        let words = fold(query).split(separator: " "), allCardio = words == ["cardio"]
         func rank(_ e: Exercise) -> Int { common[e.id] ?? 999 }
         var scored: [(Int, Int, Exercise)] = []
         for e in library {
+            if e.isCardio ? muscle != nil : cardioOnly { continue }
             if let muscle, !e.primary.contains(muscle), !e.secondary.contains(muscle) { continue }
             if let owned, !e.equipment.allSatisfy({ $0 == .bodyweight || owned.contains($0) }) { continue }
             var score = muscle.map { e.primary.contains($0) ? 0 : 1 } ?? 0
-            if !words.isEmpty {
+            if !words.isEmpty && !(allCardio && e.isCardio) {
                 let names = ([e.name] + (e.aliases ?? [])).map(fold)
                 guard let best = names.compactMap({ n -> Int? in
                     let q = words.joined(separator: " ")

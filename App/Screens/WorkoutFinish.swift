@@ -15,15 +15,19 @@ struct WorkoutFinishSheet: View {
         let done: Int = model.loggedSets
         NavigationStack {
             Form {
-                if done > 0 { details } else {
-                    Text("You can keep going or discard this workout.")
+                Group {
+                    if done > 0 { details } else {
+                        Text("You can keep going or discard this workout.")
+                    }
+                    Section {
+                        Button("Keep Going") { dismiss() }.frame(minHeight: 44)
+                        Button("Discard Workout", role: .destructive) { confirm = true }.frame(minHeight: 44)
+                    }
                 }
-                Section {
-                    Button("Keep going") { dismiss() }.frame(minHeight: 44)
-                    Button("Discard workout", role: .destructive) { confirm = true }.frame(minHeight: 44)
-                }
+                .listRowBackground(Theme.card)
             }
-            .navigationTitle(done > 0 ? "Finish workout" : "Nothing logged yet")
+            .appScreen()
+            .navigationTitle(done > 0 ? "Finish Workout" : "Nothing Logged Yet")
             .navigationBarTitleDisplayMode(.inline)
             .scrollDismissesKeyboard(.interactively)
             .safeAreaInset(edge: .bottom) {
@@ -33,11 +37,11 @@ struct WorkoutFinishSheet: View {
                         .accessibilityIdentifier("confirmFinish")
                         .padding(.horizontal, 16)
                         .padding(.vertical, 8)
-                        .background(Color(.systemGroupedBackground))
+                        .background(Theme.background)
                 }
             }
             .confirmationDialog("Discard workout?", isPresented: $confirm, titleVisibility: .visible) {
-                Button("Discard workout", role: .destructive, action: onDiscard)
+                Button("Discard Workout", role: .destructive, action: onDiscard)
             } message: {
                 Text(done > 0 ? "This deletes \(plural(done, "logged set")) for good." : "This workout will be deleted.")
             }
@@ -76,28 +80,35 @@ struct WorkoutSummaryView: View {
     let session: Session
     let onDone: () -> Void
     @Environment(AppModel.self) private var model
+    @State private var sharing = false
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 0) {
+            VStack(alignment: .leading, spacing: 16) {
                 band
+                Button("Share This Workout", systemImage: "square.and.arrow.up") { sharing = true }
+                    .buttonStyle(.secondary)
+                CoolDownButton(session: session)
                 notes
+                SummaryComparison(session: session)
             }
+            .padding(16)
         }
         .safeAreaInset(edge: .bottom) {
             Button("Done", action: onDone)
                 .buttonStyle(.primary)
                 .padding(.horizontal, 16)
                 .padding(.vertical, 8)
-                .background(Color(.systemBackground))
+                .background(Theme.background)
         }
-        .background(Color(.systemBackground))
+        .background(Theme.background)
+        .sheet(isPresented: $sharing) { WorkoutShareSheet(session: session) }
     }
 
     private var band: some View {
-        Band {
+        VStack(alignment: .leading, spacing: 16) {
             VStack(alignment: .leading, spacing: 4) {
-                Text("Workout saved").font(.plate(.largeTitle)).accessibilityAddTraits(.isHeader)
+                Text("Workout Saved").font(.plate(.largeTitle)).accessibilityAddTraits(.isHeader)
                 Text(session.name).font(.headline)
             }
             ViewThatFits(in: .horizontal) {
@@ -105,6 +116,7 @@ struct WorkoutSummaryView: View {
                 VStack(alignment: .leading, spacing: 12) { stats }
             }
         }
+        .card()
     }
 
     @ViewBuilder private var stats: some View {
@@ -112,11 +124,14 @@ struct WorkoutSummaryView: View {
         let seconds: Double = ((session.endedAt ?? session.startedAt) - session.startedAt) / 1000
         stat("Duration", clockText(seconds))
         stat("Sets", "\(totals.sets)")
-        stat("Total weight", "\(Int(fromKg(totals.volumeKg, model.unit).rounded()).formatted()) \(model.unit.rawValue)")
+        let cardio = model.cardioTotals(session)
+        if let cardio { stat("Cardio", Cardio.totalsText(cardio, model.unit)) }
+        // A run moves no weight, and "0 lb" would read like a failure.
+        if cardio == nil || totals.volumeKg > 0 { stat("Total weight", "\(Int(fromKg(totals.volumeKg, model.unit).rounded()).formatted()) \(model.unit.rawValue)") }
     }
     private func stat(_ name: String, _ value: String) -> some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text(name).font(.subheadline)
+            Text(name).font(.subheadline).foregroundStyle(.secondary)
             Text(value).font(.plate(.title2)).monospacedDigit().fixedSize()
         }
         .accessibilityElement(children: .combine)
@@ -126,10 +141,10 @@ struct WorkoutSummaryView: View {
         let list: [ReviewNote] = session.review ?? []
         if !list.isEmpty {
             VStack(alignment: .leading, spacing: 16) {
-                Text("What to know").font(.plate(.title3)).accessibilityAddTraits(.isHeader)
+                SectionTitle(text: "What to Know")
                 ForEach(list.indices, id: \.self) { i in note(list[i]) }
             }
-            .padding(16)
+            .card()
         }
     }
     private func note(_ n: ReviewNote) -> some View {

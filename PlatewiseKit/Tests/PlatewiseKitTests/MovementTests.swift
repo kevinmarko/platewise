@@ -40,6 +40,14 @@ final class MovementTests: XCTestCase {
         }
     }
 
+    /// These move straight toward or away from the viewer, with the other end of the movement to the
+    /// side, so neither view can show them without bending the arms or moving the anchor. Text only.
+    /// Cardio has no drawings yet.
+    func testOnlyTheExercisesThatCannotBeShownHaveNoDrawing() {
+        let undrawn = Set(Library.builtIn.filter { !$0.isCardio }.map(\.id).filter { library.template(for: $0) == nil })
+        XCTAssertEqual(undrawn, ["pallof-press", "band-pallof-press", "band-pull-apart", "machine-rear-delt-fly"])
+    }
+
     func testBarPathStaysOverMidFoot() throws {
         for id in ["barbell-back-squat", "barbell-deadlift"] {
             let t = try XCTUnwrap(library.template(for: id))

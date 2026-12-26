@@ -44,4 +44,35 @@ The simulator cannot test most of this. Use a routine with a short rest (30 seco
 33. During a workout, tap "How to" under the weight. Close it and check the set you were on has not changed.
 34. On the Watch, tap the exercise name during a workout. The figure and the steps appear, and the crown scrolls them.
 
+## Training days and reminders
+35. Settings > Training Days: pick today, turn on "Remind me on these days", allow notifications and set the time two minutes ahead. Lock the phone: the reminder comes. Turn the switch off, set a new time and check that none comes.
+36. With reminders on, start a rest during a workout. The rest alert still comes.
+
+## Heart rate zones
+37. Settings > Heart Rate Zones: choose "From my age". Start a workout on the Watch: the zone shows beside the heart rate, and on the iPhone under the clock.
+38. Finish after a few minutes, once on the Watch and once on the iPhone with the Watch following. The workout in History shows the time in zones.
+39. Finish on the iPhone while the Watch is out of reach, then bring it back. The zones arrive, and time after the finish is not counted.
+
+## Listen, stretches and sharing
+40. Play music, open an exercise and tap "Listen". The music gets quieter, the words are read even with the silent switch on, and the music comes back after. Try the same on the Watch.
+41. Tap "Listen" during a rest in a workout. The end-of-rest sound is heard between the words.
+42. "Warm Up" on Today: the phone taps at each new stretch and stays awake. Lock it halfway and unlock: the timer is at the right place.
+43. Finish a workout and tap "Cool Down". Do the stretches fit what you trained?
+44. Share a finished workout: send the picture in Messages and save it to Photos. Every line is readable.
+
+## Cardio
+45. Start the stopwatch on a treadmill set, lock the iPhone for a few minutes, then swipe the app away and open it again. The time is still right and still running.
+46. On the Watch, log a cardio set: use the stopwatch with your wrist down, then set the distance with the crown. The same numbers show on the iPhone.
+47. With saving to Apple Health turned on, finish an outdoor run and a ride logged on the iPhone, then on the Watch. In the Health app each appears once, as running or cycling, not as strength training.
+
+## Places and measurements
+48. Add a second place with only a few dumbbells and switch to it on Today. Suggested weights use only those, on the Watch too.
+49. At a place with your plates listed, load the bar as drawn. It comes to the weight shown.
+50. Enter a body measurement, make a backup, delete everything and restore. The measurement is back.
+
+## Workouts from other apps
+51. Settings > Workouts from Other Apps: tap "Show Apple Health Workouts" and allow. A walk recorded by Apple's Workout app shows in History and on the calendar with the right name, time and distance.
+52. Platewise workouts that were also saved to Health appear only once in History.
+53. Do the same but refuse the permission. History says nothing was found, Settings offers to fix it, and nothing else breaks.
+
 If something fails, note its number and what you saw.
