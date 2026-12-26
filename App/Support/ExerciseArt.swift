@@ -66,7 +66,7 @@ private func paint(_ shapes: [FigureShape], in box: FigureBox, size: CGSize, con
 }
 
 /// One still pose.
-private struct FigureCanvas: View {
+struct FigureCanvas: View {
     let template: MovementTemplate
     let pose: MovementPose
     let box: FigureBox

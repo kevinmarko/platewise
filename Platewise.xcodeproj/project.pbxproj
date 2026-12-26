@@ -31,6 +31,7 @@
 		3B91E6404E4630B49CE035CB /* WatchApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = AEA42EF633B081A6BF5DE2C4 /* WatchApp.swift */; };
 		3E8A6BCE889E947C6667E5C4 /* HistoryCalendar.swift in Sources */ = {isa = PBXBuildFile; fileRef = 78B6D719BF53FA1BD8C5C678 /* HistoryCalendar.swift */; };
 		3E8F7FD6E7A43F8F0471FB71 /* HomeViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = E65D93E37A0765401852F7DE /* HomeViews.swift */; };
+		C0D38448431160A9587AC526 /* HowToView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A9F9CEFB22810A7FACDDFCDB /* HowToView.swift */; };
 		3EBA6EC921BE5B8AE6B3377E /* FlowTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = AEAAACD79A5BDFC4FDBBC153 /* FlowTests.swift */; };
 		43E372A09781DCE8884864A5 /* WorkoutNow.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4ECAD31016DA4A063AD70015 /* WorkoutNow.swift */; };
 		44D0AF1B84D2270E972E9A25 /* RestIntents.swift in Sources */ = {isa = PBXBuildFile; fileRef = F95173517B5120399C991326 /* RestIntents.swift */; };
@@ -77,6 +78,7 @@
 		C33ECD6E775818145C535995 /* ProgressData.swift in Sources */ = {isa = PBXBuildFile; fileRef = 142323463BED599C301C860C /* ProgressData.swift */; };
 		C3EEC82C008C10C637F14FE1 /* LogPage.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8EE33855CFAF16BDEBB528B7 /* LogPage.swift */; };
 		CFF6401ED4E6ADC0CA0E1B4D /* HealthSaver.swift in Sources */ = {isa = PBXBuildFile; fileRef = B6F61F45BA85FF23DFF377D2 /* HealthSaver.swift */; };
+		D15730AD1AE62C32E678B38E /* HowToPlayer.swift in Sources */ = {isa = PBXBuildFile; fileRef = CEBA295987AB99C2BB21FD81 /* HowToPlayer.swift */; };
 		D1C9DE04D82B79FC7C312AC4 /* ExerciseDetailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20CEE97A166773D6ECBB6F7 /* ExerciseDetailView.swift */; };
 		D236CA6BF01BB23CBF2F4827 /* WorkoutLogger.swift in Sources */ = {isa = PBXBuildFile; fileRef = BFCA234FD8C994557F1B56FB /* WorkoutLogger.swift */; };
 		D7F04EC0D954A48E457D49A4 /* WorkoutSheets.swift in Sources */ = {isa = PBXBuildFile; fileRef = 449B4FA8E3D7B4A186652FF5 /* WorkoutSheets.swift */; };
@@ -202,6 +204,7 @@
 		AF5B56737D1611061998018E /* CustomExerciseForm.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CustomExerciseForm.swift; sourceTree = "<group>"; };
 		B199C96C30E7326B2E087993 /* SessionDetailView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SessionDetailView.swift; sourceTree = "<group>"; };
 		B6F61F45BA85FF23DFF377D2 /* HealthSaver.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HealthSaver.swift; sourceTree = "<group>"; };
+		CEBA295987AB99C2BB21FD81 /* HowToPlayer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HowToPlayer.swift; sourceTree = "<group>"; };
 		B92D1CD1CB8689C1F48EF354 /* HistoryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HistoryView.swift; sourceTree = "<group>"; };
 		BF899D5C3A886FAD90F359F0 /* WorkoutLiveActivity.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkoutLiveActivity.swift; sourceTree = "<group>"; };
 		BFCA234FD8C994557F1B56FB /* WorkoutLogger.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkoutLogger.swift; sourceTree = "<group>"; };
@@ -217,6 +220,7 @@
 		E49C03346C3BD2FBE200BD62 /* UITestSupport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UITestSupport.swift; sourceTree = "<group>"; };
 		E54861EAAB02D1994A3C68CF /* ReadyMadeParts.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReadyMadeParts.swift; sourceTree = "<group>"; };
 		E65D93E37A0765401852F7DE /* HomeViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeViews.swift; sourceTree = "<group>"; };
+		A9F9CEFB22810A7FACDDFCDB /* HowToView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HowToView.swift; sourceTree = "<group>"; };
 		EAE05EA5345333C808924561 /* ProgressScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProgressScreen.swift; sourceTree = "<group>"; };
 		EEA44E8B0C1DF2E93A88A5E7 /* WorkoutScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkoutScreen.swift; sourceTree = "<group>"; };
 		F068FA4B8A26DA08202C2638 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
@@ -262,6 +266,7 @@
 			children = (
 				AACF52CA9DD6DF3833A2FECF /* Assets.xcassets */,
 				E65D93E37A0765401852F7DE /* HomeViews.swift */,
+				A9F9CEFB22810A7FACDDFCDB /* HowToView.swift */,
 				22DA6B5D5793E1A413AC93CB /* Info.plist */,
 				C61F28CE591AF9EF2C2B4485 /* LiveWorkout.swift */,
 				8EE33855CFAF16BDEBB528B7 /* LogPage.swift */,
@@ -392,6 +397,7 @@
 				6454E43007C24CA4969F5EFC /* Components.swift */,
 				AE8FD4770632776BE6946F44 /* ExerciseArt.swift */,
 				B6F61F45BA85FF23DFF377D2 /* HealthSaver.swift */,
+				CEBA295987AB99C2BB21FD81 /* HowToPlayer.swift */,
 				A4227F6090172B98D71D912A /* Intents.swift */,
 				4EA1EABE5584DF4C064FEEC1 /* IntentsBridge.swift */,
 				1BA162CD1E151C34BB0C833F /* IntentsDeepLinks.swift */,
@@ -590,6 +596,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				3E8F7FD6E7A43F8F0471FB71 /* HomeViews.swift in Sources */,
+				C0D38448431160A9587AC526 /* HowToView.swift in Sources */,
 				A139736D9EBC3B58FBD50923 /* LiveWorkout.swift in Sources */,
 				C3EEC82C008C10C637F14FE1 /* LogPage.swift in Sources */,
 				8A7C95CD39AA04E2233BDB9E /* PhoneLink.swift in Sources */,
@@ -613,6 +620,7 @@
 				D1C9DE04D82B79FC7C312AC4 /* ExerciseDetailView.swift in Sources */,
 				DCF85A5C6A615D4925242431 /* ExercisePicker.swift in Sources */,
 				CFF6401ED4E6ADC0CA0E1B4D /* HealthSaver.swift in Sources */,
+				D15730AD1AE62C32E678B38E /* HowToPlayer.swift in Sources */,
 				3E8A6BCE889E947C6667E5C4 /* HistoryCalendar.swift in Sources */,
 				96A47DB0B6C5DC8915E22DE9 /* HistoryData.swift in Sources */,
 				81C8396E63DF0D6A80D6CF30 /* HistorySetViews.swift in Sources */,

@@ -2,7 +2,7 @@ import SwiftUI
 import Charts
 import PlatewiseKit
 
-/// Exercise page: cues, bests, trend, swaps. Push it inside a NavigationStack.
+/// Exercise page: how to do it, cues, bests, trend, swaps. Push it inside a NavigationStack.
 struct ExerciseDetailView: View {
     let id: String
 
@@ -12,6 +12,7 @@ struct ExerciseDetailView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var editing = false
     @State private var asking = false
+    @State private var clock = HowToClock()
 
     var body: some View {
         Group {
@@ -26,11 +27,19 @@ struct ExerciseDetailView: View {
 
     private func page(_ exercise: Exercise) -> some View {
         let history = self.history
+        let guide = HowToLibrary.guide(for: exercise.id)
+        let template = MovementLibrary.shared.template(for: exercise.id)
+        let walkthrough = guide.map { HowToWalkthrough(guide: $0, template: template) }
         return List {
             Section {
                 Text(exercise.name).font(.plate(.title2)).accessibilityAddTraits(.isHeader)
-                if MovementView.hasDrawing(exercise.id) { MovementView(exerciseId: exercise.id) }
+                if let walkthrough, let template {
+                    HowToPlayer(exerciseId: exercise.id, walkthrough: walkthrough, template: template, clock: $clock)
+                } else if MovementView.hasDrawing(exercise.id) {
+                    MovementView(exerciseId: exercise.id)
+                }
             }
+            if let guide, let walkthrough { howTo(guide, walkthrough, playable: template != nil) }
             facts(exercise)
             if !exercise.cues.isEmpty {
                 Section("Cues") {
@@ -66,6 +75,32 @@ struct ExerciseDetailView: View {
                     .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { editing = false } } }
             }
         }
+    }
+
+    /// Every step written out, then what tends to go wrong. With a drawing, tapping a step shows it.
+    @ViewBuilder private func howTo(_ guide: HowToGuide, _ walkthrough: HowToWalkthrough, playable: Bool) -> some View {
+        Section("Step by step") {
+            ForEach(walkthrough.chapters) { chapter in
+                if playable {
+                    Button { clock.show(chapter.id, of: walkthrough) } label: { step(chapter) }
+                        .foregroundStyle(Color.primary)
+                        .accessibilityHint("Shows this step in the drawing")
+                } else {
+                    step(chapter)
+                }
+            }
+        }
+        Section("Watch out for") {
+            ForEach(guide.mistakes, id: \.self) { Text($0) }
+        }
+    }
+    private func step(_ chapter: HowToChapter) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(chapter.title).font(.subheadline).foregroundStyle(.secondary)
+            Text(chapter.text)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .combine)
     }
 
     private func facts(_ exercise: Exercise) -> some View {

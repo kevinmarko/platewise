@@ -8,6 +8,7 @@ struct WorkoutBand<Options: View>: View {
     let count: Int
     let onLoad: () -> Void
     let onList: () -> Void
+    let onHowTo: () -> Void
     @ViewBuilder var options: Options
 
     @Environment(AppModel.self) private var model
@@ -26,22 +27,35 @@ struct WorkoutBand<Options: View>: View {
                 options
             }
             load
-            Button(action: onList) {
-                Label("Exercise \(number) of \(count)", systemImage: "list.bullet")
-                    .font(.headline)
-                    .padding(.horizontal, 16)
-                    .padding(.vertical, 8)
-                    .frame(minHeight: 44)
-                    .foregroundStyle(accent == .yellow ? Color.white : Color.black)
-                    .background(Theme.onAccent(accent), in: RoundedRectangle(cornerRadius: 12))
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 8) { links }
+                VStack(alignment: .leading, spacing: 8) { links }
             }
-            .buttonStyle(.plain)
-            .accessibilityHint("Shows all exercises")
         }
         // Without this a tap anywhere in the list row would press every button in it.
         .buttonStyle(.borderless)
         // Otherwise the menu button is tinted accent on accent.
         .tint(Theme.onAccent(accent))
+    }
+
+    @ViewBuilder private var links: some View {
+        link("Exercise \(number) of \(count)", "list.bullet", "Shows all exercises", onList)
+        if current.exercise != nil {
+            link("How to", "play.circle", "Shows how to do this exercise, step by step", onHowTo)
+        }
+    }
+    private func link(_ title: String, _ icon: String, _ hint: String, _ action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Label(title, systemImage: icon)
+                .font(.headline)
+                .padding(.horizontal, 16)
+                .padding(.vertical, 8)
+                .frame(minHeight: 44)
+                .foregroundStyle(accent == .yellow ? Color.white : Color.black)
+                .background(Theme.onAccent(accent), in: RoundedRectangle(cornerRadius: 12))
+        }
+        .buttonStyle(.plain)
+        .accessibilityHint(hint)
     }
 
     private var position: String {

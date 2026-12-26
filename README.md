@@ -33,4 +33,5 @@ Put this folder in a GitHub repository. `.github/workflows/build.yml` then build
 - `PlatewiseKit` data, rules, storage. Tests: `cd PlatewiseKit && swift test`
 - `App` iPhone screens, `Watch` Watch app, `Widgets` Lock Screen timer, `Shared` used by both the app and the widget
 - `project.yml` recreates the Xcode project with XcodeGen, only needed after adding files
+- Exercise steps: the words are in `PlatewiseKit/Sources/PlatewiseKit/Resources/howto.json`, the drawings in `movements.json` next to it
 - `docs/DEVICE_TESTS.md` what to try on real devices
