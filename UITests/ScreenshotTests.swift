@@ -280,6 +280,9 @@ final class ScreenshotTests: ScreenTestCase {
         attach("\(style)-06-routine-editor")
         tap(button("Add Exercises"))
         attach("\(style)-07-exercise-picker")
+        tap(button(startingWith: "Barbell"))
+        attach("\(style)-07a-set-up-exercise")
+        app.navigationBars.buttons.firstMatch.tap()
         tap(button("Cancel"))
 
         openTab("Explore")

@@ -77,7 +77,9 @@ public enum WorkoutLogic {
         let refer = Coach.assessScreening(profile.screening).status == .refer
         let rx = ex.flatMap { refer ? nil : Coach.prescribe(re, exercise: $0, sessions: sessions, profile: profile, now: now) }
         var out = SessionExercise(exerciseId: re.exerciseId, target: Target(sets: re.sets, repLo: re.repLo, repHi: re.repHi, rir: re.rir, restSec: re.restSec, supersetGroup: re.supersetGroup), prescription: rx, note: re.note)
-        let kg = rx?.weightKg ?? ex.map { Coach.barFor($0, profile) } ?? 0
+        // With no suggestions at all (the health answers), a typed weight is still what you asked for.
+        let asked = rx == nil ? re.weightKg : rx?.weightKg
+        let kg = asked ?? ex.map { Coach.barFor($0, profile) } ?? 0
         if warmups, let ex, Coach.getsWarmup(restSec: re.restSec, exercise: ex), let w = rx?.weightKg, w > 0 {
             out.sets = Coach.warmupSets(workingKg: kg, exercise: ex, profile: profile).map { set(.warmup, $0.weightKg, $0.reps) }
         }
@@ -115,6 +117,11 @@ public enum RoutineLogic {
             while k < list.count && list[k].supersetGroup == g { list[k].supersetGroup = tail; k += 1 }
         }
         tidySupersets(&list)
+    }
+    /// Keeps the fewest reps at or under the most. The end typed last wins.
+    public static func orderReps(_ e: inout RoutineExercise, keepingFewest: Bool) {
+        guard e.repLo > e.repHi else { return }
+        if keepingFewest { e.repHi = e.repLo } else { e.repLo = e.repHi }
     }
     /// Sets, reps and rest a newly added exercise starts with.
     public static func newExercise(_ ex: Exercise) -> RoutineExercise {

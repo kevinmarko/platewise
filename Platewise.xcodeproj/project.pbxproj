@@ -110,6 +110,7 @@
 		DC00243AD6A60467D4F2A333 /* SettingsHealthWorkouts.swift in Sources */ = {isa = PBXBuildFile; fileRef = C61E836518E5A5C052E97B16 /* SettingsHealthWorkouts.swift */; };
 		0DC5BB4DE969CCCA2F928E5F /* HealthWorkouts.swift in Sources */ = {isa = PBXBuildFile; fileRef = 48D4C3B044A744F4BB8373BA /* HealthWorkouts.swift */; };
 		716B6530D5A60A599C52AA47 /* CardioEntry.swift in Sources */ = {isa = PBXBuildFile; fileRef = A8223403B91CC76028E6A7B7 /* CardioEntry.swift */; };
+		FFAA894A2A6F7C579B2FA42B /* ExerciseSetupView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5FAB26C30D777EF3FF63B277 /* ExerciseSetupView.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -269,6 +270,7 @@
 		C61E836518E5A5C052E97B16 /* SettingsHealthWorkouts.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsHealthWorkouts.swift; sourceTree = "<group>"; };
 		48D4C3B044A744F4BB8373BA /* HealthWorkouts.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HealthWorkouts.swift; sourceTree = "<group>"; };
 		A8223403B91CC76028E6A7B7 /* CardioEntry.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CardioEntry.swift; sourceTree = "<group>"; };
+		5FAB26C30D777EF3FF63B277 /* ExerciseSetupView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ExerciseSetupView.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -369,6 +371,7 @@
 			children = (
 				AF5B56737D1611061998018E /* CustomExerciseForm.swift */,
 				7F81A46D7F4846E9C5657D7B /* CardioInputs.swift */,
+				5FAB26C30D777EF3FF63B277 /* ExerciseSetupView.swift */,
 				C61E836518E5A5C052E97B16 /* SettingsHealthWorkouts.swift */,
 				1EB05EE20F267BD6A27E67FC /* ProgressRoutineView.swift */,
 				059215F6CE796750D8054785 /* ProgressMonthView.swift */,
@@ -677,6 +680,7 @@
 				FF6B75F43AC1A1BB39A4BB79 /* TrainingReminders.swift in Sources */,
 				A6B3E085C124B1116B4D07A6 /* CustomExerciseForm.swift in Sources */,
 				10E50D3C0BF503702E659698 /* CardioInputs.swift in Sources */,
+				FFAA894A2A6F7C579B2FA42B /* ExerciseSetupView.swift in Sources */,
 				DC00243AD6A60467D4F2A333 /* SettingsHealthWorkouts.swift in Sources */,
 				33F10646429BC1FAC935AA3B /* ProgressRoutineView.swift in Sources */,
 				15DF23317240571CBF97D32C /* ProgressMonthView.swift in Sources */,

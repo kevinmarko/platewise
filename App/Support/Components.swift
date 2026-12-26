@@ -45,6 +45,10 @@ struct NumberStepper: View {
     @Binding var value: Double
     let step: Double
     var range: ClosedRange<Double> = 0...9999
+    /// Called when a number is finished: after minus or plus, and when typing ends.
+    var onCommit: (() -> Void)? = nil
+    /// Clears the box while typing, so the new number replaces the old one. Left empty, the old one stays.
+    var emptiesOnTyping = false
     @FocusState private var typing: Bool
     @State private var text = ""
 
@@ -53,7 +57,7 @@ struct NumberStepper: View {
             Text(label).font(.subheadline).foregroundStyle(.secondary).accessibilityHidden(true)
             HStack(spacing: 0) {
                 button("minus", "\(label), less", -step)
-                TextField(label, text: $text)
+                TextField(emptiesOnTyping ? numText(value) : label, text: $text)
                     .keyboardType(.decimalPad)
                     .multilineTextAlignment(.center)
                     .font(.plate(.title2))
@@ -71,12 +75,20 @@ struct NumberStepper: View {
             guard typing, let v = Double(new.replacingOccurrences(of: ",", with: ".")) else { return }
             value = min(range.upperBound, max(range.lowerBound, v))
         }
-        .onChange(of: typing) { _, now in if !now { text = numText(value) } }
+        .onChange(of: typing) { _, now in
+            guard !now else {
+                if emptiesOnTyping { text = "" }
+                return
+            }
+            onCommit?()
+            text = numText(value)
+        }
     }
     private func button(_ icon: String, _ name: String, _ change: Double) -> some View {
         Button {
             typing = false
             value = min(range.upperBound, max(range.lowerBound, value + change))
+            onCommit?()
         } label: { Image(systemName: icon).font(.title3.weight(.semibold)).frame(width: 50, height: 54).contentShape(Rectangle()) }
             .buttonStyle(.plain)
             .buttonRepeatBehavior(.enabled)

@@ -150,6 +150,7 @@ private struct MovementLoop: View {
 /// Small still figure for list rows: the end position. Keeps its space when there is no drawing.
 struct MovementThumbnail: View {
     let exerciseId: String
+    var width: CGFloat = 56
 
     var body: some View {
         Group {
@@ -159,7 +160,7 @@ struct MovementThumbnail: View {
                 Color.clear
             }
         }
-        .frame(width: 56, height: 52)
+        .frame(width: width, height: width * 52 / 56)
         .accessibilityHidden(true)
     }
 

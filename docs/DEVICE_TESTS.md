@@ -76,3 +76,9 @@ The simulator cannot test most of this. Use a routine with a short rest (30 seco
 53. Do the same but refuse the permission. History says nothing was found, Settings offers to fix it, and nothing else breaks.
 
 If something fails, note its number and what you saw.
+
+## Adding exercises to a routine
+54. In a routine, tap Add Exercises, then a name. Tap the weight box, type a number and tap Add to Routine. The routine shows that weight, and starting the workout fills it in.
+55. Tick two circles instead, then tap "Add 2 exercises". Both arrive with the usual sets and reps.
+56. Finish a workout with a different weight from the typed one. The routine now shows what the app suggests from what you lifted.
+57. Swipe an exercise in the routine to the left. Superset, Swap and Remove each work.
