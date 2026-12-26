@@ -49,7 +49,7 @@ In Terminal, from this folder:
 
 Results go to `build/mac-check/`: `screenshots/`, `watch/` and a log for each step. It needs Xcode 16 or later with the iOS and watchOS components (step 3 above).
 
-GitHub does not build anything by itself. `.github/workflows/build.yml` can still do the same on a Mac at GitHub when started by hand, which costs money on a private repository.
+GitHub also does this on every pull request (`.github/workflows/build.yml`), so a change is built and tested before it is merged, even when your Mac is asleep. A pull request that only touches documents, `stubs/` or `tools/` is skipped. It is free while the repository is public and the workflow uses a standard runner. If the repository is made private, the same Mac minutes are billed.
 
 ## Layout
 
