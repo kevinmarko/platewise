@@ -224,7 +224,7 @@ struct ExerciseBrowser: View {
                 .accessibilityAddTraits(place == nil ? [] : .isSelected)
                 Button { onOpen(exercise) } label: {
                     HStack(spacing: 12) {
-                        MovementThumbnail(exerciseId: exercise.id, width: 72)
+                        ExerciseFigure(exerciseId: exercise.id)
                         ExerciseNameLabel(exercise: exercise)
                         Image(systemName: "chevron.right").foregroundStyle(.secondary).accessibilityHidden(true)
                     }
@@ -238,7 +238,7 @@ struct ExerciseBrowser: View {
                 Button { onTap(exercise) } label: {
                     HStack(spacing: 12) {
                         if selected != nil { ExercisePlaceMark(place: place) }
-                        MovementThumbnail(exerciseId: exercise.id, width: 72)
+                        ExerciseFigure(exerciseId: exercise.id)
                         ExerciseNameLabel(exercise: exercise)
                     }
                     .contentShape(Rectangle())
@@ -259,7 +259,7 @@ struct ExerciseBrowser: View {
                 ExerciseDetailView(id: exercise.id)
             } label: {
                 HStack(spacing: 12) {
-                    MovementThumbnail(exerciseId: exercise.id, width: 72)
+                    ExerciseFigure(exerciseId: exercise.id)
                     ExerciseNameLabel(exercise: exercise)
                 }
             }
@@ -276,7 +276,20 @@ private struct ExerciseNameLabel: View {
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
         }
+        // Inside a button, a second line would otherwise be centred.
+        .multilineTextAlignment(.leading)
         .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+    }
+}
+
+/// A list figure, left out at accessibility text sizes so the words get the width.
+private struct ExerciseFigure: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
+    let exerciseId: String
+    var body: some View {
+        if !typeSize.isAccessibilitySize {
+            MovementThumbnail(exerciseId: exerciseId, width: 72)
+        }
     }
 }
 

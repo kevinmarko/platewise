@@ -124,6 +124,7 @@ struct ExerciseSetupView: View {
     let onHowTo: () -> Void
     let onAdd: (RoutineExercise) -> Void
 
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var entry: RoutineExercise
     @State private var fewestLast = true
 
@@ -138,7 +139,8 @@ struct ExerciseSetupView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
-                if MovementView.hasDrawing(exercise.id) {
+                // Large text needs the room for the boxes. How to Do It still shows the figure.
+                if !typeSize.isAccessibilitySize && MovementView.hasDrawing(exercise.id) {
                     MovementView(exerciseId: exercise.id, height: 180)
                         .frame(maxWidth: .infinity)
                         .card()
