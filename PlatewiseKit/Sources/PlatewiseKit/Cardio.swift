@@ -226,6 +226,13 @@ extension Coach {
         }
         if (profile.deloadUntil ?? 0) > now { return out(.deload, Array(repeating: lo, count: n), "This is a deload week, so go at an easy pace.") }
         guard let last, let newest = all.first else {
+            // A run logged with a distance and no time has no time to repeat, but it was not the first.
+            let byDistance = finished(sessions).contains { $0.exercises.contains { e in
+                e.exerciseId == ex.id && e.sets.contains { $0.done && $0.reps <= 0 && ($0.distanceM ?? 0) > 0 }
+            } }
+            if byDistance {
+                return out(.hold, Array(repeating: lo, count: n), "Last time you logged \(name) by distance with no time, so this is the time from your routine. Go at a pace you can keep up.")
+            }
             return out(.start, Array(repeating: lo, count: n), "This is your first \(name) here, so pick a pace you can keep up the whole time.")
         }
         let gap = int(((now - newest.at) / dayMs).rounded(.down))

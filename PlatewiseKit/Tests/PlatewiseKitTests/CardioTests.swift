@@ -163,6 +163,18 @@ final class CardioTests: XCTestCase {
         XCTAssertEqual(next([run("a", day: 1, done(1500))], 90).reps, [1200])
         XCTAssertEqual(next([run("a", day: 1, done(3000))], 3) { $0.suggestWeights = false }.reps, [3000])
     }
+    func testARunLoggedByDistanceAloneIsNotForgotten() {
+        let r = ex("treadmill-run")
+        let re = RoutineExercise(exerciseId: r.id, sets: 1, repLo: 1200, repHi: 1800, rir: 3, restSec: 60)
+        func next(_ s: [Session]) -> Prescription { Coach.prescribe(re, exercise: r, sessions: s, profile: Profile(), now: 3 * dayMs) }
+        // Three miles, no time: the iPhone allows that.
+        let after = next([run("a", day: 1, done(0, 3 * mile))])
+        XCTAssertEqual(after.decision, .hold); XCTAssertEqual(after.reps, [1200])
+        XCTAssertFalse(after.reason.contains("first"), after.reason)
+        // A set with nothing in it is still nothing, and a timed run still sets the time.
+        XCTAssertEqual(next([run("a", day: 1, done(0))]).decision, .start)
+        XCTAssertEqual(next([run("b", day: 2, done(0, 3 * mile)), run("a", day: 1, done(1500))]).reps, [1500])
+    }
 
     func testAlternativesStayOnTheirSide() {
         var p = Profile(); p.equipment = Equipment.allCases
