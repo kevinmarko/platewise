@@ -149,13 +149,15 @@ func sideLoads(_ owned: [PlatePairs], _ unit: WeightUnit) -> [(total: Double, pl
     for p in owned.sorted(by: { $0.kg > $1.kg }) where p.kg > 0 {
         let exact = unit == .kg ? p.kg : p.kg / kgPerLb, stamped = fromKg(p.kg, unit)
         for _ in 0..<min(max(p.pairs, 0), 10) {
-            for i in 0..<out.count {
-                let total = out[i].total + exact, key = Int((total * 20).rounded())
+            // Each pair is added to the loads as they were before it. An entry replaced below already holds this pair, and adding it again would use a pair that is not there.
+            let before = out
+            for i in before.indices {
+                let total = before[i].total + exact, key = Int((total * 20).rounded())
                 if let j = index[key] {
-                    if out[j].plates.count > out[i].plates.count + 1 { out[j] = (total, (out[i].plates + [stamped]).sorted(by: >)) }
+                    if out[j].plates.count > before[i].plates.count + 1 { out[j] = (total, (before[i].plates + [stamped]).sorted(by: >)) }
                 } else {
                     index[key] = out.count
-                    out.append((total, (out[i].plates + [stamped]).sorted(by: >)))
+                    out.append((total, (before[i].plates + [stamped]).sorted(by: >)))
                 }
             }
         }

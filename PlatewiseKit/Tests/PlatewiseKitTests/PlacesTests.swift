@@ -128,6 +128,17 @@ final class PlacesTests: XCTestCase {
         XCTAssertEqual(r.plates, [15, 15]); XCTAssertEqual(r.leftover, 0)
         XCTAssertEqual(platesPerSide(totalKg: lb(135), barKg: lb(45), unit: .lb, owned: []).plates, [45], "an empty list is no list")
     }
+    func testNeverMorePlatesOfASizeThanThereAre() {
+        // Two pairs of 45s, four of 25s, one of 10s. 265 is 110 a side: not 45, 45, 10, 10, which needs two pairs of 10s.
+        let owned = [PlatePairs(kg: lb(45), pairs: 2), PlatePairs(kg: lb(25), pairs: 4), PlatePairs(kg: lb(10), pairs: 1)]
+        let r = platesPerSide(totalKg: lb(265), barKg: lb(45), unit: .lb, owned: owned)
+        XCTAssertEqual(r.plates, [25, 25, 25, 25, 10]); XCTAssertEqual(r.leftover, 0)
+        let pairs: [Double: Int] = [45: 2, 25: 4, 10: 1]
+        for load in sideLoads(owned, .lb) {
+            for (size, have) in pairs { XCTAssertLessThanOrEqual(load.plates.filter { $0 == size }.count, have, "\(load.total) a side") }
+            XCTAssertEqual(load.plates.reduce(0, +), load.total, accuracy: 0.05)
+        }
+    }
     func testKilogramPlates() {
         let owned = [PlatePairs(kg: 20, pairs: 2), PlatePairs(kg: 2.5, pairs: 1), PlatePairs(kg: 1.25, pairs: 1)]
         let r = platesPerSide(totalKg: 67.5, barKg: 20, unit: .kg, owned: owned)
