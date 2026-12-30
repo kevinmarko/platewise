@@ -35,7 +35,7 @@ extension Coach {
         let grid = smallestPlate(p) == 0.5 ? 0.5 : step
         var n = up ? ((v - bar) / grid - 1e-3).rounded(.up) : ((v - bar) / grid + 1e-3).rounded(.down)
         var tries = 0 // the web app would search forever if no plate were small enough
-        while n > 0, tries < 200, platesPerSide(totalKg: toKg(bar + n * grid, p.unit), barKg: p.barKg, unit: p.unit, smallestKg: p.smallestPlateKg).leftover > eps { n += up ? 1 : -1; tries += 1 }
+        while n > 0, tries < 200, platesPerSide(totalKg: toKg(bar + n * grid, p.unit), barKg: p.barKg, unit: p.unit, smallestKg: p.smallestPlateKg, largestFirstOnly: true).leftover > eps { n += up ? 1 : -1; tries += 1 }
         return bar + max(0, n) * grid
     }
     static func isLoadable(_ kg: Double, _ ex: Exercise, _ p: Profile) -> Bool {

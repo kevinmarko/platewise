@@ -75,4 +75,12 @@ The simulator cannot test most of this. Use a routine with a short rest (30 seco
 52. Platewise workouts that were also saved to Health appear only once in History.
 53. Do the same but refuse the permission. History says nothing was found, Settings offers to fix it, and nothing else breaks.
 
+## Fixes from the December 30 review
+54. In a workout, change the weight and reps on screen, then say "Log This Set" (or run the shortcut). The numbers on screen are logged, not the planned ones.
+55. Pick a later exercise by hand, then run "Log This Set". That exercise's set is logged. Run it again with the workout minimised: its next set, not the same one twice.
+56. Leave the app open on Progress on a Sunday evening and come back on Monday. "This week" shows this week's sets, and Today's week strip rings today.
+57. Settings with 0.5 kg plates, 20 kg bar: type 64 kg. The bar drawing shows 20 and four 0.5s a side, nothing left over.
+58. Watch: turn the reps down to 0. Log cannot be tapped.
+59. Log a run with a distance and no time, finish, and start it again. It does not say "This is your first".
+
 If something fails, note its number and what you saw.

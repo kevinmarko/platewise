@@ -71,6 +71,7 @@ struct TodayLighterWeek: View {
 struct TodayWeek: View {
     @Environment(AppModel.self) private var model
     @Environment(\.plateAccent) private var accent
+    @Environment(\.scenePhase) private var scenePhase
 
     private var days: [Date] {
         let monday = weekStart(nowMs()).date
@@ -78,6 +79,8 @@ struct TodayWeek: View {
     }
 
     var body: some View {
+        // Read so the week, today's ring and the count are worked out again on return to the app, which may be on a new day.
+        let _: ScenePhase = scenePhase
         VStack(alignment: .leading, spacing: 8) {
             SectionTitle(text: "This Week")
             VStack(alignment: .leading, spacing: 12) {
