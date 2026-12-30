@@ -50,18 +50,32 @@ public func plateSizes(_ unit: WeightUnit) -> [Double] { unit == .lb ? [45, 35, 
 public func defaultBar(_ unit: WeightUnit) -> Double { unit == .lb ? 45 : 20 }
 /// Plates for one side, heaviest first (display units), and what cannot be loaded in total.
 /// With `owned` plates listed, only those are used.
-public func platesPerSide(totalKg: Double, barKg: Double, unit: WeightUnit, smallestKg: Double = 0, owned: [PlatePairs]? = nil) -> (plates: [Double], leftover: Double) {
+/// `largestFirstOnly` keeps the plain largest-first fill, which is what the suggested weights are worked out with.
+public func platesPerSide(totalKg: Double, barKg: Double, unit: WeightUnit, smallestKg: Double = 0, owned: [PlatePairs]? = nil, largestFirstOnly: Bool = false) -> (plates: [Double], leftover: Double) {
     if let owned, !owned.isEmpty {
         let want = (unit == .kg ? max(0, totalKg - barKg) : max(0, totalKg - barKg) / kgPerLb) / 2
         let best = sideLoads(owned, unit).last { $0.total <= want + 0.03 }
         let short = want - (best?.total ?? 0)
         return (best?.plates ?? [], short <= 0.03 ? 0 : jsRound(short * 200) / 100)
     }
-    var rem = fromKg(max(0, totalKg - barKg), unit) / 2
-    var out: [Double] = []
-    let least = fromKg(smallestKg, unit)
-    for p in plateSizes(unit) where p >= least - 0.01 { while rem >= p - 0.01 { out.append(p); rem -= p } }
-    return (out, jsRound(max(0, rem) * 200) / 100)
+    let least = fromKg(smallestKg, unit), side = fromKg(max(0, totalKg - barKg), unit) / 2
+    func fill(_ side: Double, without skip: Double?) -> (plates: [Double], leftover: Double) {
+        var rem = side
+        var out: [Double] = []
+        for p in plateSizes(unit) where p >= least - 0.01 && p != skip { while rem >= p - 0.01 { out.append(p); rem -= p } }
+        return (out, jsRound(max(0, rem) * 200) / 100)
+    }
+    var best = fill(side, without: nil)
+    guard !largestFirstOnly, best.leftover > 0, unit == .kg, least <= 0.51 else { return best }
+    // 1.25 is not a multiple of 0.5, so largest first can get stuck: 64 kg on a 20 kg bar is 20 + 0.5 x 4 a side, not 20 + 1.25 + 0.5.
+    // Every other plate is a multiple of 0.5, so the answer has no 1.25 or exactly one.
+    let none = fill(side, without: 1.25)
+    if none.leftover < best.leftover { best = none }
+    if side >= 1.25 - 0.01 {
+        let one = fill(side - 1.25, without: 1.25)
+        if one.leftover < best.leftover { best = ((one.plates + [1.25]).sorted(by: >), one.leftover) }
+    }
+    return best
 }
 /// Step for the plus and minus buttons, in display units.
 public func weightStep(_ unit: WeightUnit, _ ex: Exercise?) -> Double {

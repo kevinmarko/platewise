@@ -139,6 +139,25 @@ final class PlacesTests: XCTestCase {
             XCTAssertEqual(load.plates.reduce(0, +), load.total, accuracy: 0.05)
         }
     }
+    func testHalfKiloPlatesMixWithTheOnePointTwoFives() {
+        // 22 a side: largest first takes 20, 1.25 and 0.5 and is stuck with 0.25 a side over.
+        let r = platesPerSide(totalKg: 64, barKg: 20, unit: .kg, smallestKg: 0.5)
+        XCTAssertEqual(r.plates, [20, 0.5, 0.5, 0.5, 0.5]); XCTAssertEqual(r.leftover, 0)
+        // When largest first works it is kept: fewer plates.
+        XCTAssertEqual(platesPerSide(totalKg: 63.5, barKg: 20, unit: .kg, smallestKg: 0.5).plates, [20, 1.25, 0.5])
+        XCTAssertEqual(platesPerSide(totalKg: 62.5, barKg: 20, unit: .kg, smallestKg: 0.5).plates, [20, 1.25])
+        // 2.75 a side needs one 1.25 with 0.5s, not the 2.5 that largest first takes.
+        let mixed = platesPerSide(totalKg: 25.5, barKg: 20, unit: .kg, smallestKg: 0.5)
+        XCTAssertEqual(mixed.plates, [1.25, 0.5, 0.5, 0.5]); XCTAssertEqual(mixed.leftover, 0)
+        // 0.75 a side cannot be made by any plates: what is left over is still shown.
+        let odd = platesPerSide(totalKg: 21.5, barKg: 20, unit: .kg, smallestKg: 0.5)
+        XCTAssertEqual(odd.plates, [0.5]); XCTAssertEqual(odd.leftover, 0.5)
+        // Suggested weights keep the plain fill, and without 0.5 kg plates nothing changes.
+        let plain = platesPerSide(totalKg: 64, barKg: 20, unit: .kg, smallestKg: 0.5, largestFirstOnly: true)
+        XCTAssertEqual(plain.plates, [20, 1.25, 0.5]); XCTAssertEqual(plain.leftover, 0.5)
+        let coarse = platesPerSide(totalKg: 64, barKg: 20, unit: .kg, smallestKg: 1.25)
+        XCTAssertEqual(coarse.plates, [20, 1.25]); XCTAssertEqual(coarse.leftover, 1.5)
+    }
     func testKilogramPlates() {
         let owned = [PlatePairs(kg: 20, pairs: 2), PlatePairs(kg: 2.5, pairs: 1), PlatePairs(kg: 1.25, pairs: 1)]
         let r = platesPerSide(totalKg: 67.5, barKg: 20, unit: .kg, owned: owned)
