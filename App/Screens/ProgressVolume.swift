@@ -6,6 +6,7 @@ struct ProgressVolumeSection: View {
     let firstWeek: Millis
 
     @Environment(AppModel.self) private var model
+    @Environment(\.scenePhase) private var scenePhase
     /// Weeks back from this one.
     @State private var back = 0
     @State private var rows: [MuscleVolume] = []
@@ -36,6 +37,8 @@ struct ProgressVolumeSection: View {
         .onChange(of: back, initial: true) { _, _ in compute() }
         .onChange(of: model.sessions) { _, _ in compute() }
         .onChange(of: model.profile) { _, _ in compute() }
+        // A new week may have begun while the app was away: "This week" must not keep last week's sets.
+        .onChange(of: scenePhase) { _, phase in if phase == .active { compute() } }
     }
 
     private func compute() {
