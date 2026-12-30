@@ -16,6 +16,27 @@ public struct ShortcutWorkout: Hashable, Identifiable, Sendable {
     public var routineName: String
 }
 
+/// What the workout screen shows that the saved workout does not hold: the exercise and set picked by hand, and the numbers typed for sets not logged yet.
+public struct ShortcutShown: Sendable {
+    public struct Typed: Sendable {
+        public var weightKg: Double?
+        public var reps: Int?
+        /// nil = untouched, .some(nil) = cleared.
+        public var rir: Int??
+        /// Cardio. nil = untouched, 0 = cleared.
+        public var distanceM: Double?
+        public init(weightKg: Double? = nil, reps: Int? = nil, rir: Int?? = nil, distanceM: Double? = nil) {
+            self.weightKg = weightKg; self.reps = reps; self.rir = rir; self.distanceM = distanceM
+        }
+    }
+    public var entryId: String?, setId: String?
+    /// By set id.
+    public var typed: [String: Typed]
+    public init(entryId: String? = nil, setId: String? = nil, typed: [String: Typed] = [:]) {
+        self.entryId = entryId; self.setId = setId; self.typed = typed
+    }
+}
+
 public extension AppModel {
     var shortcutWorkouts: [ShortcutWorkout] {
         routines.flatMap { r in r.days.map { d in ShortcutWorkout(id: "\(r.id)|\(d.id)", routineId: r.id, dayId: d.id, title: r.title(of: d), routineName: r.name) } }
@@ -67,12 +88,24 @@ public extension AppModel {
 
     // MARK: During a workout
     /// Logs the current set with the weight and reps it shows.
-    func logCurrentSetFromShortcut() -> ShortcutReply {
+    /// `onScreen` is what the workout screen has picked and typed; without it the plan's next set is logged as planned.
+    func logCurrentSetFromShortcut(onScreen: ShortcutShown? = nil) -> ShortcutReply {
         guard let s = active else { return ShortcutReply("No workout is in progress.") }
         if s.exercises.isEmpty { return ShortcutReply("Your workout has no exercises yet.") }
-        guard let entry = WorkoutLogic.nextUp(s), let shown = WorkoutLogic.currentSet(entry) else { return ShortcutReply("Every set is already logged. Open Platewise to finish.") }
-        var set = shown
-        if let w = stopwatch(for: set.id) { set.reps = max(1, w.seconds()) }
+        // The exercise picked by hand, while it still has a set to log. A picked set that is already logged is not logged again.
+        var picked: (SessionExercise, SetLog)?
+        if let e = s.exercises.first(where: { $0.id == onScreen?.entryId }),
+           let x = e.sets.first(where: { $0.id == onScreen?.setId && !$0.done }) ?? WorkoutLogic.currentSet(e) { picked = (e, x) }
+        if picked == nil, let e = WorkoutLogic.nextUp(s), let x = WorkoutLogic.currentSet(e) { picked = (e, x) }
+        guard let picked else { return ShortcutReply("Every set is already logged. Open Platewise to finish.") }
+        let entry = picked.0
+        var set = picked.1
+        let typed = onScreen?.typed[set.id], cardio = exercise(entry.exerciseId)?.isCardio == true
+        if let kg = typed?.weightKg, kg >= 0, !cardio { set.weightKg = kg }
+        if let n = typed?.reps, n > 0 { set.reps = n }
+        if let r = typed?.rir { set.rir = r }
+        if let d = typed?.distanceM { set.distanceM = d > 0 ? d : nil }
+        if let w = stopwatch(for: set.id), w.isRunning || (typed?.reps ?? 0) <= 0 { set.reps = max(1, w.seconds()) }
         let what = "\(name(entry.exerciseId)), \(spoken(set, entry.exerciseId))"
         guard let done = logSet(entry.id, set.id, weightKg: set.weightKg, reps: set.reps, rir: set.type == .warmup ? nil : set.rir, distanceM: set.distanceM) else { return ShortcutReply("That set is already logged.") }
         if let problem = saveError { return ShortcutReply(problem) }

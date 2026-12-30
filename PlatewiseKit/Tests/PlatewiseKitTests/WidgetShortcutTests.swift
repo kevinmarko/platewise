@@ -72,6 +72,55 @@ import XCTest
         XCTAssertEqual(m.loggedSets, logged)
         XCTAssertTrue(m.logCurrentSetFromShortcut().text.hasPrefix("Every set"))
     }
+    /// Bench then rows, two sets each, started.
+    private func benchAndRows() throws -> AppModel {
+        let m = AppModel(storage: Storage(root: try folder()))
+        m.saveProfile(Profile())
+        m.addRoutine(Routine(id: "r2", name: "Upper", goal: .general, days: [RoutineDay(id: "d1", name: "A", exercises: [
+            RoutineExercise(exerciseId: "barbell-bench-press", sets: 2, repLo: 8, repHi: 10, rir: 2, restSec: 120),
+            RoutineExercise(exerciseId: "barbell-row", sets: 2, repLo: 8, repHi: 10, rir: 2, restSec: 120)])]))
+        try m.startWorkout(routineId: "r2", dayId: "d1")
+        return m
+    }
+    func testLogUsesTheExerciseAndNumbersOnScreen() async throws {
+        let m = try benchAndRows()
+        let rows = try XCTUnwrap(m.active?.exercises.last), bench = try XCTUnwrap(m.active?.exercises.first)
+        let set = try XCTUnwrap(rows.sets.first { $0.type == .working })
+        // The lifter jumped ahead to rows and typed 65 kg for 6, one in reserve.
+        let onScreen = ShortcutShown(entryId: rows.id, setId: set.id, typed: [set.id: ShortcutShown.Typed(weightKg: 65, reps: 6, rir: .some(1))])
+        XCTAssertTrue(m.logCurrentSetFromShortcut(onScreen: onScreen).text.hasPrefix("Logged \(m.name(rows.exerciseId))"))
+        let now = try XCTUnwrap(m.active)
+        let logged = now.exercises.flatMap(\.sets).filter(\.done)
+        XCTAssertEqual(logged.map(\.id), [set.id])
+        XCTAssertEqual(logged.first?.weightKg, 65)
+        XCTAssertEqual(logged.first?.reps, 6)
+        XCTAssertEqual(logged.first?.rir, 1)
+        XCTAssertEqual(now.exercises.first?.sets.map(\.reps), bench.sets.map(\.reps))
+        XCTAssertEqual(now.exercises.first?.sets.map(\.weightKg), bench.sets.map(\.weightKg))
+    }
+    func testLogWithNothingPickedOrTypedFollowsThePlan() async throws {
+        let m = try benchAndRows()
+        let bench = try XCTUnwrap(m.active?.exercises.first), first = try XCTUnwrap(WorkoutLogic.currentSet(bench))
+        // Numbers typed for another set do not leak into this one.
+        let other = try XCTUnwrap(m.active?.exercises.last?.sets.last)
+        _ = m.logCurrentSetFromShortcut(onScreen: ShortcutShown(typed: [other.id: ShortcutShown.Typed(weightKg: 999, reps: 99)]))
+        let done = try XCTUnwrap(m.active?.exercises.flatMap(\.sets).first(where: \.done))
+        XCTAssertEqual(done.id, first.id)
+        XCTAssertEqual(done.weightKg, first.weightKg)
+        XCTAssertEqual(done.reps, first.reps)
+    }
+    func testLogIgnoresAPickedSetThatIsAlreadyLogged() async throws {
+        let m = try benchAndRows()
+        let rows = try XCTUnwrap(m.active?.exercises.last)
+        let set = try XCTUnwrap(rows.sets.first { $0.type == .working })
+        let onScreen = ShortcutShown(entryId: rows.id, setId: set.id)
+        _ = m.logCurrentSetFromShortcut(onScreen: onScreen)
+        // The screen is gone and still names the set just logged: the next row set is logged, not the same one, and not bench.
+        _ = m.logCurrentSetFromShortcut(onScreen: onScreen)
+        XCTAssertEqual(m.active?.exercises.last?.sets.filter { $0.type == .working }.map(\.done), [true, true])
+        XCTAssertEqual(m.active?.exercises.first?.sets.filter(\.done).count, 0)
+        XCTAssertEqual(m.loggedSets, 2)
+    }
     func testNoRoutineAndMissingWorkout() async throws {
         let m = try model(routine: false)
         XCTAssertTrue(m.startNextFromShortcut().text.hasPrefix("You have no routine"))

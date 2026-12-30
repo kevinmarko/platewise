@@ -68,7 +68,16 @@ struct LogSetIntent: AppIntent {
     static let description: IntentDescription? = IntentDescription("Logs the current set with the weight and reps shown, and says what is next.")
 
     @MainActor func perform() async throws -> some IntentResult & ProvidesDialog {
-        let text: String = await runShortcut { $0.logCurrentSetFromShortcut() }
+        let text: String = await runShortcut { model in
+            // The exercise picked by hand and the numbers typed on the workout screen are not in the saved workout.
+            let memory: WorkoutMemory = WorkoutMemory.shared
+            let onScreen: ShortcutShown? = model.active.flatMap { memory.shown(for: $0.id) }
+            let before: Int = model.loggedSets
+            let reply: ShortcutReply = model.logCurrentSetFromShortcut(onScreen: onScreen)
+            // As the Log Set button does: the next set comes from the plan again.
+            if model.loggedSets > before { memory.select(nil) }
+            return reply
+        }
         return .result(dialog: "\(text)")
     }
 }

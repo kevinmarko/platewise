@@ -27,6 +27,13 @@ final class WorkoutMemory {
         workoutId = id; exerciseId = nil; setId = nil; drafts = [:]
     }
     func select(_ exercise: String?, set: String? = nil) { exerciseId = exercise; setId = set }
+    /// What the screen shows for this workout, for "Log This Set". nil when it was last opened for another workout.
+    func shown(for id: String) -> ShortcutShown? {
+        guard workoutId == id else { return nil }
+        return ShortcutShown(entryId: exerciseId, setId: setId, typed: drafts.mapValues {
+            ShortcutShown.Typed(weightKg: $0.weightKg, reps: $0.reps, rir: $0.rir, distanceM: $0.distanceM)
+        })
+    }
 }
 
 /// What the screen is showing, worked out from the data and the selection.
