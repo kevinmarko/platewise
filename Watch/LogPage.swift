@@ -144,7 +144,8 @@ private struct SetEntry: View {
             .focusable()
             .focused($crownHere)
             .digitalCrownRotation($crown, from: -100_000, through: 100_000, by: 1, sensitivity: .medium, isContinuous: false, isHapticFeedbackEnabled: true)
-            Button("Log") { log() }.buttonStyle(.primary)
+            // As on the iPhone: a set with nothing done is not a set.
+            Button("Log") { log() }.buttonStyle(.primary).disabled(reps <= 0)
         }
     }
     private var caption: String {
